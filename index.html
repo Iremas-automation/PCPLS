@@ -564,7 +564,7 @@ var state={ phase:"boot", err:null, warn:null, view:"list", tab:"projektai",
             fFrom:isoD(new Date(today.getFullYear(),today.getMonth(),1)), fTo:isoD(new Date(today.getFullYear(),today.getMonth()+1,0)), fUser:"all", fProj:"all", sortBy:"deadline", svSort:"deadline", tsOff:0, statOff:0, collapsed:{}, svOpen:{}, ganttPx:16, statView:"load", showClosed:false, modal:null, draft:null, saving:false, regs:[] };
 
 function person(n){return PEOPLE.find(function(p){return p.name===n;});}
-function personByEmail(e){e=(e||"").toLowerCase();return PEOPLE.find(function(p){return (p.email||"").toLowerCase()===e;});}
+function personByEmail(e){e=(e||"").toLowerCase().trim();if(!e)return null;return PEOPLE.find(function(p){return (p.email||"").toLowerCase().trim()===e;});}
 function prettyEmail(e){e=(e||"").split("@")[0];if(!e)return "—";return e.split(/[._\-]+/).filter(Boolean).map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join(" ");}
 function nameOf(email){var pe=personByEmail(email);return pe?pe.name:(email?prettyEmail(email):"—");}
 function pmName(p){return nameOf(p.pm);}
@@ -603,7 +603,7 @@ function assemble(raw){
     if(nr&&nm&&nr!==nm)LEGACY[nr]=nm;});
   PEOPLE = raw.darbuotojai.map(function(f,i){
     var _dp=String(f.Skyrius||"").split(/[,;]+/).map(function(s){return s.trim();}).filter(Boolean);
-    return { name:F(f,"Vardas"), email:(f.ElPastas||"").toLowerCase(), role:roleKey(f.Role), roleRaw:f.Role||"",
+    return { name:F(f,"Vardas"), email:String(f.ElPastas||"").toLowerCase().trim(), role:roleKey(f.Role), roleRaw:f.Role||"",
              depts:_dp, dept:_dp.join(", "), rate:numOr(f.DienosIkainis,230),
              tabs:String(f.Skiltys||"").split(",").map(function(s){return s.trim();}).filter(Boolean),
              inStats:(function(){var s=String(f.Statistikoje||"").toLowerCase();return s?(s.indexOf("taip")>=0||s==="1"||s==="true"||s==="yes"):(roleKey(f.Role)!=="ADMIN");})(),
@@ -1916,8 +1916,14 @@ async function loadEverything(){
       listItems(names.seniProjektai).catch(function(){return [];})
     ]);
     assemble({darbuotojai:res[0],skyriai:res[1],projektai:res[2],dalys:res[3],priskyrimai:res[4],darboLaikas:res[5],uzduotys:res[6],sutartys:res[7],subrangai:res[8],nebuvimai:res[9]||[],seniProjektai:res[10]||[]});
-    var me=personByEmail(state.meEmail);
-    if(!me){ state.phase="noaccess"; render(); return; }
+    // tapatybė: UPN, ID tokeno el. paštas / vardai, o jei nesutampa — SharePoint grąžinamas el. paštas
+    var cands=[state.meEmail],cl=(account&&account.idTokenClaims)||{};
+    [cl.email,cl.preferred_username,cl.upn,cl.unique_name].forEach(function(x){if(x)cands.push(String(x).toLowerCase().trim());});
+    var me=null;for(var ci=0;ci<cands.length&&!me;ci++)me=personByEmail(cands[ci]);
+    if(!me){ try{ var cu=await spGet("/_api/web/currentuser?$select=Email,UserPrincipalName,LoginName"); cu=(cu&&cu.d)||cu||{};
+      [cu.Email,cu.UserPrincipalName,String(cu.LoginName||"").split("|").pop()].forEach(function(x){if(x){x=String(x).toLowerCase().trim();cands.push(x);if(!me)me=personByEmail(x);}}); }catch(e){} }
+    if(!me){ try{console.warn("Projektų centras: paskyra nerasta sąraše „Darbuotojai“. Tikrinta:",cands.filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(", "));}catch(e){} state.phase="noaccess"; render(); return; }
+    state.meEmail=me.email; // toliau visur naudojamas el. paštas iš sąrašo
     state.me=me.name;
     if(PROJECTS.length){ state.selId=PROJECTS[0].id; state.pelId=PROJECTS[0].id; }
     state.phase="app"; state.view="list"; state.tab="projektai"; render();
