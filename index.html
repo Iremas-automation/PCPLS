@@ -357,6 +357,7 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .svhead-r{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;}
 .svhead .statseg{margin-bottom:0;}
 .inp-err{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(200,50,50,.15);}
+.rmextra{margin-left:auto;cursor:pointer;opacity:.55;display:inline-flex;}.rmextra:hover{opacity:1;}
 .subradios{display:flex;flex-direction:column;gap:4px;margin-top:4px;}.subradios .chk{margin:0;}
 .svhead-r .sel.gpsel{width:auto;min-width:150px;max-width:190px;height:34px;padding:4px 28px 4px 10px;font-size:12.5px;font-weight:600;}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px;}
@@ -765,6 +766,9 @@ function barCls(sp,pl){return sp>pl?"over":(pl&&sp>=pl?"done":"wip");}
 // Seni (pereinamojo laikotarpio) projektai: Nr. -> pavadinimas — kraunama iš SharePoint „SeniProjektai" sąrašo
 var LEGACY={}; // užpildoma iš „SeniProjektai" SharePoint sąrašo (žr. assemble)
 function legacyName(pid){pid=String(pid==null?"":pid).trim();return (typeof LEGACY!=="undefined"&&Object.prototype.hasOwnProperty.call(LEGACY,pid))?LEGACY[pid]:"";}
+/* įvestas Nr. -> tikslus sistemos / senųjų projektų Nr. (neskiriant didžiųjų raidžių) arba "" */
+function knownProjNr(nr){var u=String(nr||"").trim().toUpperCase();if(!u)return "";var pr=PROJECTS.find(function(p){return String(p.id).toUpperCase()===u;});if(pr)return pr.id;var k=Object.keys(LEGACY||{}).find(function(x){return x.toUpperCase()===u;});return k||"";}
+function myTableHas(pid){if(myStages().some(function(it){return it.p.id===pid;}))return true;if((state.myExtra||[]).some(function(e){return e.pid===pid;}))return true;return state.regs.some(function(r){return r.who===state.me&&r.pid===pid;});}
 function projById(id){return PROJECTS.find(function(p){return p.id===id;});}
 function selProject(){return projById(state.selId);}
 function myStages(){var seen={};var meE=(state.meEmail||"").trim().toLowerCase(),meN=state.me;
@@ -976,7 +980,8 @@ function viewMine(){
       // SV priskirtas terminas (pabaiga) PERRAŠO dalies terminą spalvinimui ir rodymui
       var pdl=(it.p.standing||it.p.extra)?null:((myPr&&myPr.end)||it.s.deadline||it.p.deadline);
       var tot=0;var cells=MD.map(function(d){if(isWeekend(d)){var wv=myDayHours(it.p.id,it.s.code,d);tot+=wv;return '<div class="hc we" title="Savaitgalis — nepildoma">'+(wv?nf(wv):"")+'</div>';}var ab=myAbsence(d);var dcls=dlCellCls(pdl,d);if(ab)return '<div class="hc edit abs abs-'+ab+(dcls?' '+dcls:'')+'" data-act="cell" data-pid="'+esc(it.p.id)+'" data-code="'+esc(it.s.code)+'" data-date="'+d+'" title="'+esc(ABS_LT[ab])+'">'+ab+'</div>';var v=myDayHours(it.p.id,it.s.code,d);var ov=myDayOT(it.p.id,it.s.code,d);tot+=v;return '<div class="hc edit '+loadClass(v)+(ov>0?" otc":"")+(dcls?' '+dcls:'')+'" data-act="cell" data-pid="'+esc(it.p.id)+'" data-code="'+esc(it.s.code)+'" data-date="'+d+'"'+(v>0?' title="'+otTip(v,ov)+(dcls==="dl-day"?' · terminas '+fmtLT(pdl):'')+'"':dcls==="dl-day"?' title="Terminas — '+fmtLT(pdl)+'"':'')+'>'+(v?nf(v):"")+'</div>';}).join("");
-      if(it.p.standing||it.p.extra){ return '<div class="hc sticky" style="padding-left:22px"><span class="hmname">'+esc(it.s.name)+'</span></div>'+cells+'<div class="hc tot"><span class="mono">'+nf(tot)+'</span></div>'; }
+      var rmX=(it.p.extra&&!state.regs.some(function(r){return r.who===state.me&&r.pid===it.p.id&&r.code===it.s.code;}))?'<span class="tk-del rmextra" data-act="rmextra" data-pid="'+esc(it.p.id)+'" data-code="'+esc(it.s.code)+'" title="Pašalinti eilutę">'+IC.trash+'</span>':'';
+      if(it.p.standing||it.p.extra){ return '<div class="hc sticky" style="padding-left:22px"><span class="hmname">'+esc(it.s.name)+'</span>'+rmX+'</div>'+cells+'<div class="hc tot"><span class="mono">'+nf(tot)+'</span></div>'; }
       var lkS=(it.myHours||0)-myStageSpent(it.p.id,it.s.code);
       var rowLk=' <span class="ghliko'+(lkS<0?" neg":"")+'" style="margin-left:6px;font-size:9.5px">liko '+nfD(lkS)+' d.</span>';
       // jei SV nurodė terminą — rodom jo burbulus (pakeičia dalies terminą); kitaip — dalies terminą
@@ -1867,7 +1872,11 @@ document.addEventListener("click",function(e){
   else if(a==="statnext"){state.statOff++;render();}
   else if(a==="statnow"){state.statOff=0;render();}
   else if(a==="addmyproj"){state.modal={type:"projentry"};render();}
-  else if(a==="savemyproj"){var nr=(val("mp-nr")||"").trim();var code=(val("mp-code")||"").trim()||"-";if(!nr){alert("Įvesk projekto Nr.");return;}state.myExtra=(state.myExtra||[]);if(!state.myExtra.some(function(e){return e.pid===nr&&(e.code||"-")===code;}))state.myExtra.push({pid:nr,code:code});var hs=loadHidden();var hi=hs.indexOf(nr);if(hi>=0){hs.splice(hi,1);saveHidden(hs);}state.modal=null;render();}
+  else if(a==="savemyproj"){var nr=(val("mp-nr")||"").trim().replace(/^nr\.?\s*/i,"");var code=(val("mp-code")||"").trim()||"-";if(!nr){alert("Įvesk projekto Nr.");return;}
+    var kn=knownProjNr(nr);if(!kn&&!/p$/i.test(nr))kn=knownProjNr(nr+"P");
+    if(kn)nr=kn;else if(!/p$/i.test(nr)){alert("Projekto Nr. turi baigtis raide P (pvz. 1033P).");return;}else nr=nr.toUpperCase();
+    if(code==="-"&&myTableHas(nr)){alert("Projektas Nr. "+nr+" jau yra tavo lentelėje.");return;}state.myExtra=(state.myExtra||[]);if(!state.myExtra.some(function(e){return e.pid===nr&&(e.code||"-")===code;}))state.myExtra.push({pid:nr,code:code});var hs=loadHidden();var hi=hs.indexOf(nr);if(hi>=0){hs.splice(hi,1);saveHidden(hs);}state.modal=null;render();}
+  else if(a==="rmextra"){var rp=el.getAttribute("data-pid"),rc=el.getAttribute("data-code");state.myExtra=(state.myExtra||[]).filter(function(e){return !(e.pid===rp&&(e.code||"-")===rc);});render();}
   else if(a==="delmyproj"){state.modal={type:"finishproj",pid:el.getAttribute("data-pid")};render();}
   else if(a==="delmyproj-go"){var dp=el.getAttribute("data-pid");state.modal=null;state.myExtra=(state.myExtra||[]).filter(function(e){return e.pid!==dp;});var hd=loadHidden();if(hd.indexOf(dp)<0){hd.push(dp);saveHidden(hd);}notify("Projektas Nr. "+dp+" baigtas ir pašalintas iš lentelės. Įvestos valandos išsaugotos.");render();}
   else if(a==="addtask"){state.modal={type:"task"};render();}
