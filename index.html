@@ -919,7 +919,12 @@ function viewDetail(){
       ? (s.pris.length===1
           ? avatar(s.pris[0].name)+'<span style="margin-left:5px;white-space:nowrap;overflow:visible;text-overflow:clip">'+esc(s.pris[0].name)+'</span>'
           : '<span class="avarow sm" title="'+esc(s.pris.map(function(pr){return pr.name;}).join(", "))+'">'+s.pris.map(function(pr){return avatar(pr.name);}).join("")+'</span>')
-      : '<span class="muted">'+(s.sub?"subranga":isSvc(s.code)?"paslauga":"skyriui")+'</span>';
+      : '';
+    var sts=(s.subTerms||[]),snames=sts.map(function(t){return t.name||"Subranga";}).filter(function(v,i,a){return a.indexOf(v)===i;});
+    if(sts.length){var stip="Subranga: "+snames.join(", ");
+      who+=(who?'<span class="subav" style="margin-left:6px" title="'+esc(stip)+'">S</span>'
+               :'<span class="subav" title="'+esc(stip)+'">S</span><span style="margin-left:5px;white-space:nowrap">'+esc(snames.length===1?snames[0]:("Subranga ("+snames.length+")"))+'</span>');}
+    if(!who)who='<span class="muted">'+(s.sub?"subranga":isSvc(s.code)?"paslauga":"skyriui")+'</span>';
     return '<div class="gr row stg"><span style="font-weight:600;font-size:13px">'+esc(s.name)+subTag+dch+'</span>'+
       '<span class="who">'+who+(pm?'<span class="stg-edit" data-act="editstage" data-code="'+esc(s.code)+'" title="Redaguoti">'+IC.edit+'</span>':'')+'</span>'+
       '<span class="r mono">'+nfD(pl)+'</span><span class="r mono">'+nfD(sp)+'</span><span class="r mono '+(o?"neg":"")+'">'+nfD(left)+'</span>'+
