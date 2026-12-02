@@ -924,7 +924,7 @@ function viewDetail(){
     if(sts.length){var stip="Subranga: "+snames.join(", ");
       who+=(who?'<span class="subav" style="margin-left:6px" title="'+esc(stip)+'">S</span>'
                :'<span class="subav" title="'+esc(stip)+'">S</span><span style="margin-left:5px;white-space:nowrap">'+esc(snames.length===1?snames[0]:("Subranga ("+snames.length+")"))+'</span>');}
-    if(!who)who='<span class="muted">'+(s.sub?"subranga":isSvc(s.code)?"paslauga":"skyriui")+'</span>';
+    if(!who)who='<span class="muted">'+(s.sub?"subranga":s.subMix?"skyriui + subranga":isSvc(s.code)?"paslauga":"skyriui")+'</span>';
     return '<div class="gr row stg"><span style="font-weight:600;font-size:13px">'+esc(s.name)+subTag+dch+'</span>'+
       '<span class="who">'+who+(pm?'<span class="stg-edit" data-act="editstage" data-code="'+esc(s.code)+'" title="Redaguoti">'+IC.edit+'</span>':'')+'</span>'+
       '<span class="r mono">'+nfD(pl)+'</span><span class="r mono">'+nfD(sp)+'</span><span class="r mono '+(o?"neg":"")+'">'+nfD(left)+'</span>'+
