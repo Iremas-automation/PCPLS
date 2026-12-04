@@ -185,8 +185,8 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .stage-ed .ed-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .stage-ed .ed-lab{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--steel-500);font-weight:700;margin-bottom:4px;display:block;}
 .stg-edit{color:var(--steel-400);cursor:pointer;display:inline-grid;place-items:center;margin-left:6px;vertical-align:-3px;}.stg-edit:hover{color:var(--blue);}
-.adm{grid-template-columns:minmax(150px,1.5fr) minmax(170px,1.6fr) 120px 78px 82px 150px 62px;}
-.team2{grid-template-columns:80px 1.6fr 1.4fr 90px 46px;}
+.adm{grid-template-columns:minmax(150px,1.5fr) minmax(170px,1.6fr) 120px 78px 150px 62px;}
+.team2{grid-template-columns:80px 1.6fr 1.4fr 46px;}
 .svsub{grid-template-columns:minmax(150px,2fr) 70px 95px 95px 110px;}
 .svclick{cursor:pointer;}
 .svclick:hover{background:#F2F6F8;}
@@ -670,7 +670,7 @@ function assemble(raw){
       var emails=pris.map(function(x){return x.email;});
       var respName=null; if(emails.length){ var pe=personByEmail(emails[0]); respName=pe?pe.name:null; }
       return { code:code, name:skyriusName(code), soldDays:Number(d.ParduotosDienos)||0,
-               soldPrice:(d.ParduotaKaina!=null?Number(d.ParduotaKaina):null), rate:skyriusRate(code),
+               soldPrice:(d.ParduotaKaina!=null?Number(d.ParduotaKaina):null), rate:((Number(d.ParduotosDienos)>0&&d.ParduotaKaina!=null)?Number(d.ParduotaKaina)/Number(d.ParduotosDienos):0),
                deadline:dOnly(d.DaliesTerminas), resp:respName, assignees:emails, pris:pris, prisIds:pris.map(function(x){return x.spId;}), subTerms:subTerms, curator:curator, subPrice:(d.SubrangosKaina!=null&&d.SubrangosKaina!==""?Number(d.SubrangosKaina):null),
                sub:(String(d.Subranga||"").toLowerCase().indexOf("taip")>=0)||d.Subranga===true, subMix:String(d.Subranga||"").toLowerCase().indexOf("dalin")>=0, spId:d.__id };
     });
@@ -718,7 +718,12 @@ function absPeriods(email){var me=(email||"").toLowerCase();var list=state.absen
 function stageSpent(pid,code){return state.regs.reduce(function(a,r){return a+((r.pid===pid&&r.code===code)?r.hours:0);},0);}
 /* planuojamos dienos (val.) = parduotos dienos − daliai priskirtos subrangos dienos; subranga/paslauga viduje neplanuojama (0) */
 function stagePlanned(s){if(s&&s.sub)return 0;var d=(s.soldDays||0)-(s.subDays||0);return (d>0?d:0)*CAP;}
-function stageCost(p,s){return state.regs.reduce(function(a,r){return a+((r.pid===p.id&&r.code===s.code)?(r.hours/CAP)*rateOf(r.who):0);},0);}
+/* dalies dienos įkainis — įvestas „Projektai" skiltyje (parduota suma / parduotos dienos) */
+function partRate(s){return (s&&s.soldDays>0&&s.soldPrice!=null)?(Number(s.soldPrice)/s.soldDays):null;}
+/* projekto vidutinis įkainis (pagal parduotas dienas) — dalims be dienų (pvz. paslaugoms) */
+function projAvgRate(p){var d=0,v=0;(p.stages||[]).forEach(function(s){var r=partRate(s);if(r!=null){d+=s.soldDays;v+=s.soldDays*r;}});return d>0?v/d:0;}
+/* darbuotojų sąnaudos = išdirbtos dienos × dalies įkainis iš „Projektai" skilties */
+function stageCost(p,s){var r=partRate(s);if(r==null)r=projAvgRate(p);return state.regs.reduce(function(a,x){return a+((x.pid===p.id&&x.code===s.code)?(x.hours/CAP)*r:0);},0);}
 function totals(p){var pl=0,sp=0;p.stages.forEach(function(s){pl+=stagePlanned(s);sp+=stageSpent(p.id,s.code);});return {planned:pl,spent:sp,left:pl-sp};}
 /* subrangos, priskirtos konkrečiai daliai (pagal SkyriausKodas), suma € */
 function stageSubSum(p,code){var st=(p.stages||[]).find(function(s){return s.code===code;});if(st&&st.subSum!=null)return st.subSum;return (p.subrangai||[]).reduce(function(a,r){return a+((r.code&&r.code===code)?(r.sum||0):0);},0);}
@@ -1412,19 +1417,18 @@ function viewAdmin(){
       '<span class="mono muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.email||"—")+'</span>'+
       '<span><span class="pill '+(p.role==="ADMIN"?"blue":p.role==="PV"?"green":p.role==="SV"?"amber":"grey")+'">'+esc(ROLE_LT[p.role]||p.role)+'</span>'+(p.inStats===false?'<span class="muted" style="font-size:10px"> · ne stat.</span>':'')+(p.inProjects===false?'<span class="muted" style="font-size:10px"> · ne proj.</span>':'')+'</span>'+
       '<span style="font-size:12.5px">'+esc(p.dept||"—")+'</span>'+
-      '<span class="r mono">'+(p.rate!=null?(p.rate+" €"):"—")+'</span>'+
       '<span class="tabchips">'+tabChips(tabs)+'</span>'+
       '<span class="r" style="gap:8px"><span class="stg-edit" data-act="editemp" data-sp="'+esc(p.spId||"")+'" title="Redaguoti">'+IC.edit+'</span><span class="tk-del" data-act="delemp" data-sp="'+esc(p.spId||"")+'" title="Šalinti">'+IC.trash+'</span></span></div>';
   }).join("");
   var teamRows=SKYRIAI.map(function(s){
     var head=s.head?nameOf(s.head):"—";
-    return '<div class="gr row team2"><span class="mono" style="font-weight:700">'+esc(s.code)+'</span><span style="font-weight:600">'+esc(s.name)+'</span><span class="muted" style="font-size:12px">'+esc(head)+'</span><span class="r mono">'+(s.rate!=null?(s.rate+" €"):"—")+'</span><span class="r"><span class="stg-edit" data-act="editteam" data-sp="'+esc(s.spId||"")+'" title="Redaguoti">'+IC.edit+'</span></span></div>';
+    return '<div class="gr row team2"><span class="mono" style="font-weight:700">'+esc(s.code)+'</span><span style="font-weight:600">'+esc(s.name)+'</span><span class="muted" style="font-size:12px">'+esc(head)+'</span><span class="r"><span class="stg-edit" data-act="editteam" data-sp="'+esc(s.spId||"")+'" title="Redaguoti">'+IC.edit+'</span></span></div>';
   }).join("");
   return '<div class="pane"><div class="pane-head"><div><span class="eyebrow">Sistemos valdymas</span><h1>Administravimas</h1></div></div>'+
     '<div class="section"><div class="sec-bar"><span class="eyebrow">Darbuotojai — '+PEOPLE.length+'</span><button class="btn sm" data-act="addemp">'+IC.plus+' Naujas darbuotojas</button></div>'+
-    '<div class="hmwrap"><div class="gtbl" style="min-width:770px"><div class="gr th adm"><span>Vardas</span><span>El. paštas (UPN)</span><span>Rolė</span><span>Skyrius</span><span class="r">Įkainis</span><span>Skiltys</span><span></span></div>'+(empRows||'<div class="empty">Nėra.</div>')+'</div></div></div>'+
+    '<div class="hmwrap"><div class="gtbl" style="min-width:770px"><div class="gr th adm"><span>Vardas</span><span>El. paštas (UPN)</span><span>Rolė</span><span>Skyrius</span><span>Skiltys</span><span></span></div>'+(empRows||'<div class="empty">Nėra.</div>')+'</div></div></div>'+
     '<div class="section"><div class="sec-bar"><span class="eyebrow">Skyriai — '+SKYRIAI.length+'</span><button class="btn sm" data-act="addteam">'+IC.plus+' Naujas skyrius</button></div>'+
-    '<div class="hmwrap"><div class="gtbl" style="min-width:560px"><div class="gr th team2"><span>Kodas</span><span>Pavadinimas</span><span>Vadovas</span><span class="r">Įkainis</span><span></span></div>'+(teamRows||'<div class="empty">Nėra.</div>')+'</div></div></div>'+
+    '<div class="hmwrap"><div class="gtbl" style="min-width:560px"><div class="gr th team2"><span>Kodas</span><span>Pavadinimas</span><span>Vadovas</span><span></span></div>'+(teamRows||'<div class="empty">Nėra.</div>')+'</div></div></div>'+
     '</div>';
 }
 function viewModal(){
@@ -1455,7 +1459,7 @@ function viewModal(){
     var codeField=(svc?'<label class="field"><span class="eyebrow">Paslaugos pavadinimas</span><input class="inp" id="sg-name" placeholder="pvz. Viešinimas, PAV atranka, Topografija, SLD" value="'+esc(m.code||"")+'"></label>'
                      :'<label class="field"><span class="eyebrow">Skyrius / dalis</span><select class="sel" id="sg-code">'+sgCode+'</select></label>')+(svc?'<label class="chk" style="margin:-4px 0 12px"><input type="checkbox" id="sg-sub"'+(m.sub?" checked":"")+'> Subranga — darbus atliks subrangovas</label>':subModeHtml("sg-subm",m.subm||(m.sub?"full":"none"),m.subPrice))+costFieldHtml("sg-cost",svc?!!m.sub:((m.subm||(m.sub?"full":"none"))!=="none"),m.cost);
     var note=svc?'':'';
-    inner='<div class="form"><h3>Pridėti eilutę</h3><p class="sub">'+esc(selProject().name)+'</p>'+kindSeg+codeField+priceSectionHtml("sg",m.priceMode,m.price,m.rate,m.days,skyriusRate(m.code))+'<label class="field"><span class="eyebrow">Terminas</span>'+dField("sg-due",m.due,"inp")+'</label>'+note+'<button class="btn primary wide" data-act="savestage">Pridėti</button></div>';
+    inner='<div class="form"><h3>Pridėti eilutę</h3><p class="sub">'+esc(selProject().name)+'</p>'+kindSeg+codeField+priceSectionHtml("sg",m.priceMode,m.price,m.rate,m.days,null)+'<label class="field"><span class="eyebrow">Terminas</span>'+dField("sg-due",m.due,"inp")+'</label>'+note+'<button class="btn primary wide" data-act="savestage">Pridėti</button></div>';
   } else if(m.type==="empedit"){var isNew=!m.sp;var p=isNew?{name:"",email:"",role:"PROJ",dept:"",rate:230,tabs:[],inStats:true}:(PEOPLE.find(function(x){return String(x.spId)===String(m.sp);})||{});
     var curTabs=(p.tabs&&p.tabs.length)?p.tabs:defaultTabsForRole(p.role||"PROJ");
     var roleOpts=["Projektuotojas","SV","PV","Admin"].map(function(r){var rk=roleKey(r);return '<option value="'+r+'"'+(p.role===rk?" selected":"")+'>'+esc(ROLE_LT[rk])+'</option>';}).join("");
@@ -1465,8 +1469,7 @@ function viewModal(){
     inner='<div class="form"><h3>'+(isNew?"Naujas darbuotojas":"Redaguoti darbuotoją")+'</h3>'+
      '<label class="field"><span class="eyebrow">Vardas ir pavardė</span><input class="inp" id="em-name" value="'+esc(p.name||"")+'"></label>'+
      '<label class="field"><span class="eyebrow">El. paštas (UPN)</span><input class="inp" id="em-email" value="'+esc(p.email||"")+'" placeholder="NPavarde@projektucentras.lt"></label>'+
-     '<div class="two"><label class="field"><span class="eyebrow">Rolė</span><select class="sel" id="em-role">'+roleOpts+'</select></label>'+
-     '<label class="field"><span class="eyebrow">Dienos įkainis, €</span><input class="inp" id="em-rate" type="number" min="0" value="'+esc(p.rate!=null?p.rate:230)+'"></label></div>'+
+     '<label class="field"><span class="eyebrow">Rolė</span><select class="sel" id="em-role">'+roleOpts+'</select></label>'+
      '<div class="field"><span class="eyebrow">Skyriai (gali būti keli)</span><div class="chkgrid">'+deptChecks+'</div></div>'+
      '<div class="field"><span class="eyebrow">Matomos skiltys (tuščia = pagal rolę)</span><div class="chkgrid">'+tabChecks+'</div></div>'+
      '<label class="chk" style="margin-bottom:8px"><input type="checkbox" id="em-stat"'+((p.inStats!==false)?" checked":"")+'> Rodyti statistikoje</label>'+
@@ -1475,8 +1478,7 @@ function viewModal(){
   } else if(m.type==="teamedit"){var isNew=!m.sp;var s=isNew?{code:"",name:"",head:"",rate:230}:(SKYRIAI.find(function(x){return String(x.spId)===String(m.sp);})||{});
     var headOpts='<option value="">— nėra —</option>'+PEOPLE.filter(function(pp){return pp.inProjects||pp.email===s.head;}).map(function(pp){return '<option value="'+esc(pp.email)+'"'+(s.head===pp.email?" selected":"")+'>'+esc(pp.name)+'</option>';}).join("");
     inner='<div class="form"><h3>'+(isNew?"Naujas skyrius":"Redaguoti skyrių")+'</h3>'+
-     '<div class="two"><label class="field"><span class="eyebrow">Kodas</span><input class="inp" id="tm-code" value="'+esc(s.code||"")+'"'+(isNew?"":" readonly")+'></label>'+
-     '<label class="field"><span class="eyebrow">Įkainis, €</span><input class="inp" id="tm-rate" type="number" min="0" value="'+esc(s.rate!=null?s.rate:230)+'"></label></div>'+
+     '<label class="field"><span class="eyebrow">Kodas</span><input class="inp" id="tm-code" value="'+esc(s.code||"")+'"'+(isNew?"":" readonly")+'></label>'+
      '<label class="field"><span class="eyebrow">Pavadinimas</span><input class="inp" id="tm-name" value="'+esc(s.name||"")+'"></label>'+
      '<label class="field"><span class="eyebrow">Vadovas (SV)</span><select class="sel" id="tm-head">'+headOpts+'</select></label>'+
      '<button class="btn primary wide" data-act="saveteam" data-sp="'+esc(m.sp||"")+'">Išsaugoti</button></div>';
@@ -1487,7 +1489,7 @@ function viewModal(){
     var nameFld=m.svc?'<label class="field"><span class="eyebrow">Paslaugos pavadinimas</span><input class="inp" id="se-name" value="'+esc(m.code||"")+'" placeholder="pvz. Viešinimas, PAV atranka, Topografija, SLD"></label>':'';
     inner='<div class="form"><h3>Redaguoti '+(m.svc?'paslaugą':'dalį')+'</h3><p class="sub">'+esc(selProject().name)+(m.svc?'':' · '+esc(skyriusName(m.code)))+'</p>'+
      nameFld+
-     priceSectionHtml("se",m.priceMode,m.price,m.rate,m.days,skyriusRate(m.code))+
+     priceSectionHtml("se",m.priceMode,m.price,m.rate,m.days,null)+
      '<label class="field"><span class="eyebrow">'+(m.svc?'Terminas':'Dalies terminas')+'</span>'+dField("se-due",m.due,"inp")+'</label>'+subChk+
      (m.svc?'':'')+
      '<button class="btn primary wide" data-act="savestageedit">Išsaugoti</button></div>';
@@ -1563,8 +1565,9 @@ function viewModal(){
           :'<label class="ed-lab">Skyrius / dalis</label><select class="sel" id="st-code-'+i+'" style="margin-bottom:8px">'+skyriusOptions(s.code)+'</select>'+
            subModeHtml("st-subm-"+i,s.subm||(s.sub?"full":"none"),s.subPx))+costFieldHtml("st-cost-"+i,svc?!!s.sub:((s.subm||(s.sub?"full":"none"))!=="none"),s.cost)+
       '<div class="ed-grid"><div><label class="ed-lab">Parduotos dienos'+(svc?' (nebūt.)':'')+'</label><input class="inp" id="st-days-'+i+'" type="number" min="0" placeholder="0" value="'+esc(s.days)+'"></div>'+
-      '<div><label class="ed-lab">Terminas</label>'+dField("st-due-"+i,s.due,"inp")+'</div></div>'+
-      '<label class="ed-lab" style="margin-top:8px">Parduota suma, €'+(svc?'':' (nebūt. — kitaip dienos × įkainis)')+'</label><input class="inp" id="st-sum-'+i+'" type="number" min="0" step="0.01" placeholder="'+(svc?'0':'skaičiuojama iš dienų')+'" value="'+esc(s.sum!=null?s.sum:"")+'"></div>';}).join("");
+      '<div><label class="ed-lab">Dienos įkainis, €</label><input class="inp" id="st-rate-'+i+'" type="number" min="0" step="0.01" placeholder="0" value="'+esc(s.rate!=null?s.rate:"")+'"></div></div>'+
+      '<div class="ed-grid" style="margin-top:8px"><div><label class="ed-lab">Terminas</label>'+dField("st-due-"+i,s.due,"inp")+'</div>'+
+      '<div><label class="ed-lab">Parduota suma, €</label><input class="inp" id="st-sum-'+i+'" type="number" min="0" step="0.01" placeholder="'+(svc?'0':'dienos × įkainis')+'" value="'+esc(s.sum!=null?s.sum:"")+'"></div></div></div>';}).join("");
     inner='<div class="form"><h3>Naujas projektas</h3><div class="two"><label class="field"><span class="eyebrow">Projekto Nr.</span><input class="inp" id="np-id" value="'+esc(d.id)+'" placeholder="pvz. 1042"></label><label class="field"><span class="eyebrow">Pradžios data</span>'+dField("np-start",d.start,"inp")+'</label></div><div class="two"><label class="field"><span class="eyebrow">Terminas</span>'+dField("np-deadline",d.deadline,"inp")+'</label><label class="field"></label></div><label class="field"><span class="eyebrow">Pavadinimas</span><input class="inp" id="np-name" value="'+esc(d.name)+'" placeholder="Projekto pavadinimas"></label><label class="field"><span class="eyebrow">Projekto vadovas (PV)</span><select class="sel" id="np-pm">'+pmOptions(d.pm||state.meEmail)+'</select></label><div class="sec-bar" style="margin-top:6px"><span class="eyebrow">Parduotos eilutės</span><span><button class="btn sm" data-act="draft-addstage">'+IC.plus+' Skyrius</button> <button class="btn sm" data-act="draft-addsvc">'+IC.plus+' Paslauga</button></span></div>'+stages+'<button class="btn primary wide" data-act="create">Sukurti projektą</button></div>';
   } else if(m.type==="finishproj"){
     inner='<div class="form"><h3>Baigti projekto darbus?</h3><p class="sub">Projektas <b>Nr. '+esc(m.pid)+'</b> bus pašalintas iš tavo „Mano valandų" lentelės.</p><div class="banner info" style="margin:2px 0 4px">'+IC.check+'<div>Jau įvestos valandos <b>išliks</b> — jos lieka apskaitoje ir statistikoje. Prireikus projektą visada gali vėl pridėti mygtuku „Įvesti projekto Nr.".</div></div><div class="btnrow"><button class="btn" data-x>Atšaukti</button><button class="btn primary" data-act="delmyproj-go" data-pid="'+esc(m.pid)+'">Baigti darbus</button></div></div>';
@@ -1723,15 +1726,15 @@ async function saveStage(){var p=selProject();var mm=state.modal||{};var svc=mm.
   if(!code){alert(svc?"Įvesk paslaugos pavadinimą.":"Pasirink skyrių / dalį.");return;}
   if((p.stages||[]).some(function(s){return s.code===code;})){alert("Ši eilutė ("+code+") projekte jau yra — redaguok esamą.");return;}
   var subE=document.getElementById("sg-sub");var smode=svc?((subE&&subE.checked)?"full":"none"):readSubMode("sg-subm");var isub=smode==="full",imix=smode==="mix";var spx=imix?readSubPx("sg-subm"):null;var cost=readCost("sg-cost");
-  var sale=readSale("sg",mm.priceMode,skyriusRate(code));var days=sale.days,price=sale.price;state.modal=null;
+  var sale=readSale("sg",mm.priceMode,null);if(sale.days>0&&!(sale.rate>0)){alert("Įvesk dienos įkainį.");return;}var days=sale.days,price=sale.price;state.modal=null;
   await withSave(async function(){
     var dres=await addItem(L.dalys,{Title:p.id,ProjektoNr:p.id,SkyriausKodas:code,ParduotosDienos:days,ParduotaKaina:price,DaliesTerminas:spDate(due),Subranga:subWrite(smode),SubrangosKaina:spx!=null?spx:0});
-    p.stages.push({code:code,name:skyriusName(code),soldDays:days,soldPrice:price,rate:skyriusRate(code),deadline:dOnly(due),resp:null,assignees:[],pris:[],prisIds:[],spId:dres.id,subSum:0,subDays:0,sub:isub,subMix:imix,subPrice:spx});
+    p.stages.push({code:code,name:skyriusName(code),soldDays:days,soldPrice:price,rate:(days>0&&price!=null?price/days:0),deadline:dOnly(due),resp:null,assignees:[],pris:[],prisIds:[],spId:dres.id,subSum:0,subDays:0,sub:isub,subMix:imix,subPrice:spx});
     if(smode!=="none") await savePartCost(p,code,cost);
   });
 }
 async function saveStageEdit(){var p=selProject();var m=state.modal;var st=(p.stages||[]).find(function(s){return s.code===m.code;});if(!st){state.modal=null;render();return;}
-  var sale=readSale("se",m.priceMode,skyriusRate(m.code));var days=sale.days,price=sale.price;var due=val("se-due");
+  var sale=readSale("se",m.priceMode,null);if(sale.days>0&&!(sale.rate>0)){alert("Įvesk dienos įkainį.");return;}var days=sale.days,price=sale.price;var due=val("se-due");
   var subE=document.getElementById("se-sub");var smode=m.svc?((subE&&subE.checked)?"full":"none"):readSubMode("se-subm",subModeOf(st));var isub=smode==="full",imix=smode==="mix";var spx=imix?readSubPx("se-subm"):null;var cost=readCost("se-cost");
   var newCode=m.code;
   if(m.svc){var nv=(val("se-name")||"").trim();if(!nv){alert("Įvesk paslaugos pavadinimą.");return;}
@@ -1748,7 +1751,7 @@ async function saveStageEdit(){var p=selProject();var m=state.modal;var st=(p.st
       var cj=partCosts(p,m.code);for(var q=0;q<cj.length;q++){ if(cj[q].spId) await patchItem(L.subrangai,cj[q].spId,{SkyriausKodas:newCode}); cj[q].code=newCode; }
       st.code=newCode; st.name=skyriusName(newCode);
     }
-    st.soldDays=days;st.soldPrice=price;st.deadline=dOnly(due);st.sub=isub;st.subMix=imix;st.subPrice=spx;
+    st.soldDays=days;st.soldPrice=price;st.rate=(days>0&&price!=null?price/days:0);st.deadline=dOnly(due);st.sub=isub;st.subMix=imix;st.subPrice=spx;
     if(smode!=="none") await savePartCost(p,newCode,cost);
     recalcStageSub(p);
   });
@@ -1793,14 +1796,14 @@ async function toggleTaskDone(sp){var p,tk;PROJECTS.forEach(function(pp){(pp.tas
   await withSave(async function(){ await patchItem(L.uzduotys,tk.spId,{Atlikta:nv?"Taip":""}); tk.done=nv; });
 }
 async function saveEmp(sp){
-  var name=val("em-name").trim(),email=val("em-email").trim().toLowerCase(),roleRaw=val("em-role"),rate=numOr(val("em-rate"),230);
+  var name=val("em-name").trim(),email=val("em-email").trim().toLowerCase(),roleRaw=val("em-role"),rate=null;
   var depts=[].slice.call(document.querySelectorAll(".deptchk")).filter(function(c){return c.checked;}).map(function(c){return c.value;});
   var dept=depts.join(",");
   var tabs=[].slice.call(document.querySelectorAll(".tabchk")).filter(function(c){return c.checked;}).map(function(c){return c.value;});
   var se=document.getElementById("em-stat"),inStats=se?se.checked:true;
   var pe2=document.getElementById("em-proj"),inProjects=pe2?pe2.checked:true;
   if(!name){alert("Įvesk vardą.");return;} state.modal=null;
-  var fields={Title:name,Vardas:name,ElPastas:email,Role:roleRaw,Skyrius:dept,DienosIkainis:rate,Skiltys:tabs.join(","),Statistikoje:inStats?"Taip":"Ne",Projektuose:inProjects?"Taip":"Ne"};
+  var fields={Title:name,Vardas:name,ElPastas:email,Role:roleRaw,Skyrius:dept,Skiltys:tabs.join(","),Statistikoje:inStats?"Taip":"Ne",Projektuose:inProjects?"Taip":"Ne"};
   await withSave(async function(){
     if(sp){ await patchItem(L.darbuotojai,sp,fields); var p=PEOPLE.find(function(x){return String(x.spId)===String(sp);}); if(p){p.name=name;p.email=email;p.role=roleKey(roleRaw);p.roleRaw=roleRaw;p.depts=depts;p.dept=depts.join(", ");p.rate=rate;p.tabs=tabs;p.inStats=inStats;p.inProjects=inProjects;} }
     else { var res=await addItem(L.darbuotojai,fields); PEOPLE.push({name:name,email:email,role:roleKey(roleRaw),roleRaw:roleRaw,depts:depts,dept:depts.join(", "),rate:rate,tabs:tabs,inStats:inStats,inProjects:inProjects,hue:(PEOPLE.length*47+200)%360,spId:res.id}); }
@@ -1810,11 +1813,11 @@ async function delEmp(sp){var p=PEOPLE.find(function(x){return String(x.spId)===
   await withSave(async function(){ if(sp)await delItem(L.darbuotojai,sp); PEOPLE=PEOPLE.filter(function(x){return String(x.spId)!==String(sp);}); });
 }
 async function saveTeam(sp){
-  var code=val("tm-code").trim(),name=val("tm-name").trim(),head=val("tm-head"),rate=numOr(val("tm-rate"),230);
+  var code=val("tm-code").trim(),name=val("tm-name").trim(),head=val("tm-head"),rate=null;
   if(!code){alert("Įvesk kodą.");return;} state.modal=null;
-  var fields={Title:code,Kodas:code,Pavadinimas:name,VadovoElPastas:head,DienosIkainis:rate};
+  var fields={Title:code,Kodas:code,Pavadinimas:name,VadovoElPastas:head};
   await withSave(async function(){
-    if(sp){ await patchItem(L.skyriai,sp,fields); var s=SKYRIAI.find(function(x){return String(x.spId)===String(sp);}); if(s){s.name=name;s.head=head;s.rate=rate;} }
+    if(sp){ await patchItem(L.skyriai,sp,fields); var s=SKYRIAI.find(function(x){return String(x.spId)===String(sp);}); if(s){s.name=name;s.head=head;} }
     else { var res=await addItem(L.skyriai,fields); SKYRIAI.push({code:code,name:name,head:head,rate:rate,spId:res.id}); }
   });
 }
@@ -1871,17 +1874,18 @@ function snapshotDraft(){if(!state.draft)return;var g=function(id){var e=documen
     var code=kind==="svc"?(g("st-name-"+i)!=null?g("st-name-"+i):s.code):(g("st-code-"+i)!=null?g("st-code-"+i):s.code);
     var subE=document.getElementById("st-sub-"+i);var subm=kind==="svc"?(subE?(subE.checked?"full":"none"):(s.subm||(s.sub?"full":"none"))):(document.querySelector('input[name="st-subm-'+i+'"]')?readSubMode("st-subm-"+i):(s.subm||(s.sub?"full":"none")));
     var spxE=document.getElementById("st-subm-"+i+"-px"),cstE=document.getElementById("st-cost-"+i);
-    return {kind:kind,code:code,sub:subm==="full",subm:subm,subPx:spxE?spxE.value:s.subPx,cost:cstE?cstE.value:s.cost,days:g("st-days-"+i)!=null?g("st-days-"+i):s.days,due:g("st-due-"+i)!=null?g("st-due-"+i):s.due,sum:g("st-sum-"+i)!=null?g("st-sum-"+i):s.sum};});}
+    return {kind:kind,code:code,sub:subm==="full",subm:subm,subPx:spxE?spxE.value:s.subPx,cost:cstE?cstE.value:s.cost,days:g("st-days-"+i)!=null?g("st-days-"+i):s.days,rate:g("st-rate-"+i)!=null?g("st-rate-"+i):s.rate,due:g("st-due-"+i)!=null?g("st-due-"+i):s.due,sum:g("st-sum-"+i)!=null?g("st-sum-"+i):s.sum};});}
 async function createProject(){snapshotDraft();var d=state.draft;var seenC={};var stages=d.stages.filter(function(s){var c=(s.code||"").trim();if(!c||seenC[c])return false;seenC[c]=1;return true;});if(!d.id.trim()||!d.name.trim()){alert("Įvesk Nr. ir pavadinimą.");return;}
+  var noRate=stages.find(function(s){return (Number(s.days)||0)>0&&!(Number(s.rate)>0)&&!(s.sum!=null&&String(s.sum).trim()!=="");});if(noRate){alert("„"+(skyriusName(noRate.code)||noRate.code)+"“: įvesk dienos įkainį arba parduotą sumą.");return;}
   if(projById(d.id.trim())||DELETED_IDS[d.id.trim()]){alert("Projektas Nr. "+d.id.trim()+" jau egzistuoja. Pasirink kitą numerį.");return;}
   var pmEmail=((d.pm||state.meEmail)||"").toLowerCase();
   state.modal=null;state.draft=null;
   await withSave(async function(){
     var res=await addItem(L.projektai,{Title:d.id,ProjektoNr:d.id,Pavadinimas:d.name,Pradzia:spDate(d.start),Terminas:spDate(d.deadline||iso(30)),Busena:"Aktyvus",VadovoElPastas:pmEmail});
     var proj={id:d.id,name:d.name,start:dOnly(d.start),deadline:dOnly(d.deadline),status:"active",pm:pmEmail,tasks:[],revenue:[],subrangai:[],stages:[],spId:res.id};
-    for(var i=0;i<stages.length;i++){var s=stages[i];var code=(s.code||"").trim();var sdays=Number(s.days)||0;var srate=skyriusRate(code);
+    for(var i=0;i<stages.length;i++){var s=stages[i];var code=(s.code||"").trim();var sdays=Number(s.days)||0;var rIn=Number(s.rate)||0;
       var sumIn=(s.sum!=null&&String(s.sum).trim()!=="")?Number(s.sum):null;
-      var sprice=sumIn!=null?sumIn:(sdays>0?sdays*srate:null);
+      var sprice=sumIn!=null?sumIn:(sdays>0&&rIn>0?sdays*rIn:null);var srate=(sdays>0&&sprice!=null)?sprice/sdays:0;
       var smode=s.subm||(s.sub?"full":"none");var isub=smode==="full",imix=smode==="mix";
       var spx=(imix&&s.subPx!=null&&String(s.subPx).trim()!=="")?(Number(s.subPx)||0):null;
       var dres=await addItem(L.dalys,{Title:d.id,ProjektoNr:d.id,SkyriausKodas:code,ParduotosDienos:sdays,ParduotaKaina:sprice,DaliesTerminas:spDate(s.due),Subranga:subWrite(smode),SubrangosKaina:spx!=null?spx:0});
@@ -1952,7 +1956,7 @@ document.addEventListener("click",function(e){
   else if(a==="stage-kind"){var mm=state.modal;if(mm){var dE=document.getElementById("sg-days");if(dE)mm.days=dE.value;var uE=document.getElementById("sg-due");if(uE)mm.due=uE.value;var pE=document.getElementById("sg-price");if(pE)mm.price=pE.value;var rE=document.getElementById("sg-rate");if(rE)mm.rate=rE.value;var bE=document.getElementById("sg-sub");if(bE)mm.sub=bE.checked;if(document.querySelector('input[name="sg-subm"]')){mm.subm=readSubMode("sg-subm");mm.sub=mm.subm==="full";}var xE=document.getElementById("sg-subm-px");if(xE)mm.subPrice=xE.value;var cE2=document.getElementById("sg-cost");if(cE2)mm.cost=cE2.value;mm.kind=el.getAttribute("data-k")==="svc"?"svc":"dept";mm.code="";render();}}
   else if(a==="editstage"){var ec=el.getAttribute("data-code");var est=(selProject().stages||[]).find(function(s){return s.code===ec;})||{};
     var hasDays=(est.soldDays||0)>0;var mode=hasDays?"days":(est.soldPrice!=null?"sum":"days");
-    var inferRate=(hasDays&&est.soldPrice!=null)?(Math.round((est.soldPrice/est.soldDays)*100)/100):skyriusRate(ec);
+    var inferRate=(hasDays&&est.soldPrice!=null)?(Math.round((est.soldPrice/est.soldDays)*100)/100):"";
     state.modal={type:"stageedit",code:ec,svc:isSvc(ec),sub:!!est.sub,subm:subModeOf(est),priceMode:mode,days:(est.soldDays!=null?est.soldDays:""),due:est.deadline||"",price:(est.soldPrice!=null?est.soldPrice:""),rate:(mode==="days"?inferRate:""),subPrice:(est.subPrice!=null?est.subPrice:"")};render();}
   else if(a==="pricemode"){var mm=state.modal;if(mm){var pfx=mm.type==="stage"?"sg":"se";var dE=document.getElementById(pfx+"-days");if(dE)mm.days=dE.value;var uE=document.getElementById(pfx+"-due");if(uE)mm.due=uE.value;var cE=document.getElementById("sg-code");if(cE)mm.code=cE.value;var nE=document.getElementById("sg-name");if(nE)mm.code=nE.value;var pE=document.getElementById(pfx+"-price");if(pE)mm.price=pE.value;var rE=document.getElementById(pfx+"-rate");if(rE)mm.rate=rE.value;var bE=document.getElementById(pfx+"-sub");if(bE)mm.sub=bE.checked;if(document.querySelector('input[name="'+pfx+'-subm"]')){mm.subm=readSubMode(pfx+"-subm");mm.sub=mm.subm==="full";}var xE=document.getElementById(pfx+"-subm-px");if(xE)mm.subPrice=xE.value;var cE2=document.getElementById(pfx+"-cost");if(cE2&&!cE2.disabled)mm.cost=cE2.value;mm.priceMode=el.getAttribute("data-m");render();}}
   else if(a==="savestageedit"){saveStageEdit();}
