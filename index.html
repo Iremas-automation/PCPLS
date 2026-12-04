@@ -787,8 +787,7 @@ function deptSummaryTable(){
   var capMsg=capPct>1?("⚠ Šį mėn. parduota "+nfD(tot.month)+" d., o skyrių pajėgumas tik "+nfD(capH)+" d. ("+nPeople+" darb. × "+wdMonth+" d. d.) — pajėgumas viršytas.")
     :capPct>=0.85?("⚠ Beveik pilna: šį mėn. parduota "+nfD(tot.month)+" d. iš "+nfD(capH)+" d. pajėgumo ("+Math.round(capPct*100)+"%).")
     :("Pajėgumas šį mėn.: parduota "+nfD(tot.month)+" d. iš "+nfD(capH)+" d. ("+nPeople+" darb. × "+wdMonth+" d. d., "+Math.round(capPct*100)+"%).");
-  var atRisk=PROJECTS.filter(function(p){return projectRisk(p);});
-  var riskMsg=atRisk.length?('<div class="warnbar red">⚠ '+atRisk.length+' projekt'+(atRisk.length===1?"as":"ai")+' gali nespėti iki termino (liko daugiau darbo nei laiko): '+atRisk.map(function(p){return "Nr. "+esc(p.id);}).join(", ")+'</div>'):'';
+  var riskMsg='';
   return '<div class="section"><div class="sec-bar"><span class="eyebrow">Skyrių apkrova — parduota darbo</span></div><div class="ptblwrap"><div class="gtbl" style="border:none"><div class="gr th dsum"><span>Skyrius</span><span class="r">Terminas šį mėn.</span><span class="r">Parduota</span><span class="r">Pradirbta</span><span class="r">Liko</span></div>'+body+'</div></div><div class="warnbar '+capTone+'">'+capMsg+'</div>'+riskMsg+'</div>';
 }
 /* parduotų dalių ir paslaugų bendra suma (komercinio pasiūlymo pajamos) */
@@ -941,7 +940,7 @@ function viewList(){
       '<span class="nr">'+esc(p.id)+'</span>'+
       '<span class="pname">'+esc(p.name)+(resp.length?'<span class="avarow sm">'+resp.map(avatar).join("")+'</span>':'')+'</span>'+
       '<span class="who"><span style="font-size:12.5px">'+esc(pmName(p))+'</span></span>'+
-      '<span class="statcell"><span class="pill '+st.tone+'">'+st.txt+'</span>'+(projectRisk(p)?'<span class="warnmark" title="Liko daugiau darbo nei darbo dienų iki termino">⚠</span>':'')+'</span>'+
+      '<span class="statcell"><span class="pill '+st.tone+'">'+st.txt+'</span>'+'</span>'+
       '<span style="font-size:12.5px">'+fmtLT(p.deadline)+'</span>'+
       '<span class="pprog"><span class="track"><i class="fill '+barCls(t.spent,t.planned)+'" style="width:'+(pct*100)+'%"></i></span><small class="mono">'+nfD(t.spent)+'/'+nfD(t.planned)+'</small><small class="mono '+(over?"neg":"muted")+'">liko '+nfD(t.left)+'</small></span>'+
       '<span class="r"><span class="mc-open">›</span></span></div>';
