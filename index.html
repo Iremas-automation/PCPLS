@@ -369,6 +369,9 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .warnchip{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#FFF3DC;color:#9A6200;border:1px solid #F0D39A;font-size:10px;font-weight:700;white-space:nowrap;cursor:help;}
 .delpart{margin-top:8px;color:var(--red);border-color:rgba(200,50,50,.3);background:#fff;display:flex;align-items:center;justify-content:center;gap:6px;}
 .delpart:hover{background:#FDF1F0;}
+.gr.row.stgtot{background:var(--steel-50,#F3F6F9);border-top:2px solid var(--line);font-weight:800;}
+.gr.row.stgtot>span:first-child{font-size:11px;letter-spacing:.08em;color:var(--steel-700);}
+.gr.row.stgtot .mono{font-weight:800;}
 .rmextra{margin-left:auto;cursor:pointer;opacity:.55;display:inline-flex;}.rmextra:hover{opacity:1;}
 .subradios{display:flex;flex-direction:column;gap:4px;margin-top:4px;}.subradios .chk{margin:0;}
 .svhead-r .sel.gpsel{width:auto;min-width:150px;max-width:190px;height:34px;padding:4px 28px 4px 10px;font-size:12.5px;font-weight:600;}
@@ -994,6 +997,9 @@ function viewDetail(){
   var rows=(discStages.length&&svcStages.length)
     ? subHdr("Skyrių dalys")+discStages.map(stgRow).join("")+subHdr("Parduotos paslaugos")+svcStages.map(stgRow).join("")
     : discStages.map(stgRow).join("")+svcStages.map(stgRow).join("");
+  if(p.stages.length){var tPl=0,tSp=0;p.stages.forEach(function(s){tPl+=stagePlanned(s);tSp+=stageSpent(p.id,s.code);});var tLeft=tPl-tSp,tPc=tPl?tSp/tPl:0;
+    rows+='<div class="gr row stg stgtot"><span>IŠ VISO</span><span></span><span class="r mono">'+nfD(tPl)+'</span><span class="r mono">'+nfD(tSp)+'</span><span class="r mono '+(tLeft<0?"neg":"")+'">'+nfD(tLeft)+'</span>'+
+      '<span class="r" style="justify-content:flex-start"><span class="track" style="width:100%"><i class="fill '+barCls(tSp,tPl)+'" style="width:'+(Math.min(tPc,1)*100)+'%"></i></span></span></div>';}
   var tasks=(p.tasks||[]).slice().sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||new Date(a.due||"2100")-new Date(b.due||"2100");}).map(function(tk){
     var d=tk.due?daysBetween(today,tk.due):999,tone=tk.done?"grey":(d<0?"red":d<=7?"amber":"green");
     var canToggle=pm||(tk.assignee&&tk.assignee===state.meEmail);
