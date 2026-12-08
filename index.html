@@ -617,6 +617,9 @@ function subChips(pr,s){return (s.subTerms||[]).map(function(t){return '<span cl
 /* subrangos įrašas Priskyrimuose: „subranga[:pavadinimas][|pv:el.paštas]" (0 val. — nėra niekieno apkrova) */
 function parseSubWho(raw){var b=String(raw||"").replace(/^subranga:?/i,"");var pv="";var m=b.match(/\|\s*pv:([^|]*)$/i);if(m){pv=m[1].trim().toLowerCase();b=b.slice(0,m.index);}return {name:b.trim(),pv:pv};}
 function subWho(name,pv){return "subranga"+(name?":"+name:"")+(pv?"|pv:"+pv:"");}
+/* dalies trumpinys grafikui: skyriaus kodas; paslaugai — trumpas pavadinimas arba pirmosios raidės */
+function partShort(code){var c=String(code||"");if(!isSvc(c))return c;if(c.length<=9)return c;var w=c.split(/[\s,.\-–—]+/).filter(function(x){return x&&/[A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž]/.test(x.charAt(0));});
+  return w.length>1?w.map(function(x){return x.charAt(0).toUpperCase();}).join("").slice(0,5):c.slice(0,8)+"…";}
 function gShort(d){if(!d)return "?";d=String(d).slice(0,10);return d.slice(0,4)===String(today.getFullYear())?d.slice(5):d;}
 function pvShort(n){var p=String(n||"").trim().split(/\s+/);return p.length>1?(p[0]+" "+p[p.length-1].charAt(0)+"."):(p[0]||"");}
 function pvName(email){if(!email)return "";var pe=personByEmail(email);return pe?pe.name:nameOf(email);}
@@ -1314,7 +1317,7 @@ function viewSvWork(){
     function subRow(key,items,label,own){gKeys.push(key);var open=gOpen(key);curAbs="";
       namesHtml+='<div class="gn-row svclick gn-subc'+(own?" gn-svco":"")+(open?" open":"")+'" data-act="svtogg" data-key="'+esc(key)+'" title="'+(own?'Paslaugų terminai':'Subrangos terminai')+' — paspausk, kad rodytum / slėptum projektus"><span class="caret">'+(open?"▾":"▸")+'</span><span class="subav'+(own?' svco':'')+'">'+(own?'P':'S')+'</span><span class="gn-nm">'+esc(label||"Subranga")+'</span><span class="cnt" style="margin-left:auto">'+items.length+'</span></div>';
       var bars=items.map(function(it){var left=Math.max(0,px(it.start)),w=Math.max(PXD,px(it.end)-px(it.start)+PXD);
-        return {cls:it.own?"svco":"subc",left:left,w:w,tip:"Nr. "+it.pr.id+" — "+subLabel(it)+(it.pv?" · kuruoja "+pvName(it.pv):"")+" · "+fmtLT(it.start)+" – "+fmtLT(it.end),label:it.pr.id+" · "+subLabel(it)+(it.pv?" · PV "+pvShort(pvName(it.pv)):"")};});bars=gBars(bars);
+        return {cls:it.own?"svco":"subc",left:left,w:w,tip:"Nr. "+it.pr.id+" — "+subLabel(it)+(it.pv?" · kuruoja "+pvName(it.pv):"")+" · "+fmtLT(it.start)+" – "+fmtLT(it.end),label:it.pr.id+" · "+partShort(it.s.code)};});bars=gBars(bars);
       timeHtml+='<div class="gt-row"><div class="gtrack">'+trackBg+bars+'</div></div>';
       if(open){var byK={},kOrder=[];items.forEach(function(it){var k=it.pr.id+"|"+it.s.code;if(!byK[k]){byK[k]=[];kOrder.push(k);}byK[k].push(it);});
         kOrder.sort(function(a,b){return String(byK[a][0].start).localeCompare(String(byK[b][0].start));});
@@ -1362,7 +1365,7 @@ function viewSvWork(){
         var bars=its.filter(function(it){return it.start||it.end;}).map(function(it){var s=it.start||it.end,e=it.end||it.start;
           var left=Math.max(0,px(s)),w=Math.max(PXD,px(e)-px(s)+PXD);var n=daysBetween(today,new Date(e+"T00:00:00"));var tone=n<0?"red":n<=7?"amber":"green";
           var tip="Nr. "+it.pr.id+" — "+it.s.name+" · "+(it.start?fmtLT(it.start):"?")+" – "+(it.end?fmtLT(it.end):"?")+" · "+nfD(it.hours)+" d.";
-          return {cls:tone,left:left,w:w,tip:tip,label:it.pr.id+" · "+it.s.name};});bars=gBars(bars);
+          return {cls:tone,left:left,w:w,tip:tip,label:it.pr.id+" · "+partShort(it.s.code)};});bars=gBars(bars);
         timeHtml+='<div class="gt-row"><div class="gtrack">'+trackBg+curAbs+bars+'</div></div>';
         if(open){
           var dets=its.filter(function(it){return it.start||it.end||it.s.deadline||it.pr.deadline;});
