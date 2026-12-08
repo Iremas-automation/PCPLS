@@ -515,9 +515,9 @@ async function listItems(name){
     return o;
   });
 }
-function buildBody(meta, fields){
+function buildBody(meta, fields, clearNulls){
   var wmap=writeMapOf(meta), body={ "__metadata":{ "type":meta.type } };
-  Object.keys(fields).forEach(function(disp){ var internal=wmap[disp.toLowerCase()]||(disp==="Title"?"Title":null); if(internal!=null&&fields[disp]!=null) body[internal]=fields[disp]; });
+  Object.keys(fields).forEach(function(disp){ var internal=wmap[disp.toLowerCase()]||(disp==="Title"?"Title":null); if(internal==null||fields[disp]===undefined)return; if(fields[disp]!=null) body[internal]=fields[disp]; else if(clearNulls&&disp!=="Title") body[internal]=null; });
   return body;
 }
 async function addItem(name, fields){
@@ -527,7 +527,7 @@ async function addItem(name, fields){
 }
 async function patchItem(name, id, fields){
   var meta=await getMeta(name);
-  await spReq("/_api/web/lists/getbytitle('"+name+"')/items("+id+")",{method:"POST", body:buildBody(meta,fields), headers:{"X-HTTP-Method":"MERGE","If-Match":"*"}});
+  await spReq("/_api/web/lists/getbytitle('"+name+"')/items("+id+")",{method:"POST", body:buildBody(meta,fields,true), headers:{"X-HTTP-Method":"MERGE","If-Match":"*"}});
 }
 async function delItem(name, id){
   await spReq("/_api/web/lists/getbytitle('"+name+"')/items("+id+")",{method:"POST", headers:{"X-HTTP-Method":"DELETE","If-Match":"*"}});
@@ -643,11 +643,17 @@ function subModeHtml(name,mode,subPx){mode=mode||"none";var o=[["none","Mūsų d
 /* subrangos pirkimo kaina (išlaidos) — įrašoma į „Subrangai" sąrašą su dalies kodu */
 function costFieldHtml(id,show,v,lock){return '<label class="field subcost" id="'+id+'w"'+(show?'':' style="display:none"')+'><span class="eyebrow">Subranga nupirkta už, €</span><input class="inp" id="'+id+'" type="number" min="0" step="0.01" placeholder="0" value="'+esc(v!=null?v:"")+'"'+(lock?' disabled title="'+esc(lock)+'"':'')+'></label>';}
 function partCosts(p,code){return (p&&p.subrangai||[]).filter(function(r){return r.code===code;});}
-function readCost(id){var e=document.getElementById(id);if(!e||e.disabled||(e.closest&&e.closest(".subcost")&&e.closest(".subcost").style.display==="none"))return null;var v=String(e.value||"").trim();return v===""?null:Math.max(0,Number(v)||0);}
+function readCost(id){var e=document.getElementById(id);if(!e||e.disabled||(e.closest&&e.closest(".subcost")&&e.closest(".subcost").style.display==="none"))return null;var v=String(e.value||"").trim();return v===""?0:Math.max(0,Number(v)||0);}
 async function savePartCost(p,code,v,label){if(v==null)return;var ex=partCosts(p,code);if(ex.length>1)return;
-  if(ex.length===1){var r=ex[0];if(Number(r.sum||0)===v)return;if(r.spId)await patchItem(L.subrangai,r.spId,{SumaBePVM:v});r.sum=v;}
+  if(ex.length===1){var r=ex[0];
+    if(!v){if(r.spId)await delItem(L.subrangai,r.spId);p.subrangai=p.subrangai.filter(function(x){return x!==r;});recalcStageSub(p);return;}
+    if(Number(r.sum||0)===v)return;if(r.spId)await patchItem(L.subrangai,r.spId,{SumaBePVM:v});r.sum=v;}
   else{if(!v)return;var t=label||(skyriusName(code)+" — subranga");var res=await addItem(L.subrangai,{Title:p.id,ProjektoNr:p.id,Tiekejas:t,Data:spDate(isoD(today)),SumaBePVM:v,SkyriausKodas:code});p.subrangai=p.subrangai||[];p.subrangai.push({title:t,date:isoD(today),sum:v,code:code,spId:res.id});}
   recalcStageSub(p);}
+/* subranga nuimta: pasiūlom pašalinti ir jos išlaidas „Pelningume" */
+function askDropCosts(p,code){var ex=partCosts(p,code);if(!ex.length)return false;var sum=ex.reduce(function(a,r){return a+(r.sum||0);},0);
+  return confirm("Subranga nuimta. Pašalinti ir šios dalies subrangos išlaidas „Pelningume“ ("+ex.length+" įraš"+(ex.length===1?"as":"ai")+", "+eur(sum)+")?");}
+async function dropCosts(p,code){var ex=partCosts(p,code);for(var i=0;i<ex.length;i++){if(ex[i].spId)await delItem(L.subrangai,ex[i].spId);}p.subrangai=(p.subrangai||[]).filter(function(r){return r.code!==code;});recalcStageSub(p);}
 function readSubPx(name){var e=document.getElementById(name+"-px");if(!e)return null;var v=String(e.value||"").trim();return v===""?null:(Number(v)||0);}
 /* mišrios dalies subrangos kaina (atskirai nuo darbuotojų kainos) */
 function subPriceOf(s){return (s&&s.subMix&&s.subPrice!=null)?(Number(s.subPrice)||0):0;}
@@ -1840,6 +1846,7 @@ async function delStage(code){var p=selProject();if(!p)return;var st=(p.stages||
 async function saveStageEdit(){var p=selProject();var m=state.modal;var st=(p.stages||[]).find(function(s){return s.code===m.code;});if(!st){state.modal=null;render();return;}
   var sale=readSale("se",m.priceMode,null);if(m.priceMode==="days"&&sale.days>0&&!(sale.rate>0)){alert("Įvesk dienos įkainį.");return;}if(m.priceMode!=="days"&&sale.price==null){alert("Įvesk bendrą sumą.");var pe_=document.getElementById("se-price");if(pe_){pe_.classList.add("inp-err");pe_.focus();}return;}var days=sale.days,price=sale.price;var due=val("se-due");
   var subE=document.getElementById("se-sub");var smode=m.svc?((subE&&subE.checked)?"full":"none"):readSubMode("se-subm",subModeOf(st));var isub=smode==="full",imix=smode==="mix";var spx=imix?readSubPx("se-subm"):null;var cost=readCost("se-cost");
+  var addsSub=(st.rows||[]).slice(1).some(function(r){return r.mode!=="none";});var dropC=(smode==="none"&&!addsSub)?askDropCosts(p,m.code):false;
   var newCode=m.code;
   if(m.svc){var nv=(val("se-name")||"").trim();if(!nv){alert("Įvesk paslaugos pavadinimą.");return;}
     if(nv!==m.code&&(p.stages||[]).some(function(s){return s.code===nv;})){alert("Tokia dalis ar paslauga jau yra šiame projekte.");return;}
@@ -1858,6 +1865,7 @@ async function saveStageEdit(){var p=selProject();var m=state.modal;var st=(p.st
     }
     var r0=rowFromForm(days,price,due,smode,spx,st.spId);if(st.rows&&st.rows.length)st.rows[0]=r0;else st.rows=[r0];applyRows(st);
     if(smode!=="none") await savePartCost(p,newCode,cost);
+    else if(dropC) await dropCosts(p,newCode);
     recalcStageSub(p);
   });
 }
