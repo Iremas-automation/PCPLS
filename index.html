@@ -1328,6 +1328,13 @@ function viewSvWork(){
     if(state.ganttByPerson){
       // RŪŠIAVIMAS PAGAL PAVALDINĮ: vienas žmogus = viena grupė su VISAIS jo darbais (visi skyriai, projektai, dalys)
       var gFocus=(state.ganttPerson&&(state.ganttPerson==="subranga"||subs.some(function(x){return x.email===state.ganttPerson;})))?state.ganttPerson:"";
+      // paslaugos — grafiko viršuje
+      var pSvcSub=subItems.filter(function(it){return isSvc(it.s.code);}),pDeptSub=subItems.filter(function(it){return !isSvc(it.s.code);});
+      var pOwn=!gFocus&&ownItems.length,pSvcS=pSvcSub.length&&(!gFocus||gFocus==="subranga");
+      if(pOwn||pSvcS){namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">PSL</span> Paslaugos</div>';timeHtml+='<div class="gt-band">'+monHtml+projLines+'</div>';
+        if(pOwn)subRow("p|svcown",ownItems,"Mūsų paslaugos",true);
+        if(pSvcS){if(gFocus==="subranga"&&state.svOpen["p|svcsub"]===undefined)state.svOpen["p|svcsub"]=true;subRow("p|svcsub",pSvcSub,"Subranga");}
+        namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">DRB</span> Darbuotojai</div>';timeHtml+='<div class="gt-band">'+monHtml+projLines+'</div>';}
       subs.slice().sort(function(a,b){return (a.name||"").localeCompare(b.name||"","lt",{sensitivity:"base"});}).filter(function(x){return (!gFocus||x.email===gFocus)&&(!gProj||(gBySub[x.email]||[]).length);}).forEach(function(sub){
         var its=gBySub[sub.email]||[];curAbs=absBand(sub.email);
         var key="p|"+sub.email;gKeys.push(key);if(gFocus&&state.svOpen[key]===undefined)state.svOpen[key]=true;var open=gOpen(key);
@@ -1349,10 +1356,14 @@ function viewSvWork(){
           else{namesHtml+='<div class="gn-sub muted">be terminų</div>';timeHtml+='<div class="gt-sub"><div class="gtrack">'+trackBg+curAbs+'</div></div>';}
         }
       });
-      if(subItems.length&&(!gFocus||gFocus==="subranga")){if(gFocus==="subranga"&&state.svOpen["p|subranga"]===undefined)state.svOpen["p|subranga"]=true;subRow("p|subranga",subItems,"Subranga");}
-      if(ownItems.length&&!gFocus)subRow("p|svcown",ownItems,"Paslaugos",true);
+      if(pDeptSub.length&&(!gFocus||gFocus==="subranga")){if(gFocus==="subranga"&&state.svOpen["p|subranga"]===undefined)state.svOpen["p|subranga"]=true;subRow("p|subranga",pDeptSub,"Subranga");}
     } else {
     var gGroups=codes.map(function(c){return {code:c,name:skyriusName(c),subs:subs.filter(function(x){return (x.depts||[]).indexOf(c)>=0&&(!gProj||(gBySub[x.email]||[]).some(function(it){return it.s.code===c;}));})};}).filter(function(g){return g.subs.length||subItems.some(function(it){return it.s.code===g.code;});});
+    // paslaugos — grafiko viršuje
+    var svcIt=subItems.filter(function(it){return isSvc(it.s.code);});
+    if(svcIt.length||ownItems.length){namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">PSL</span> Paslaugos</div>';timeHtml+='<div class="gt-band">'+monHtml+projLines+'</div>';
+      if(ownItems.length)subRow("g|svcown|__svc",ownItems,"Mūsų paslaugos",true);
+      if(svcIt.length)subRow("g|subranga|__svc",svcIt,"Subranga");}
     gGroups.forEach(function(g){
       namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">'+esc(g.code)+'</span> '+esc(g.name)+'</div>';
       timeHtml+='<div class="gt-band">'+monHtml+projLines+'</div>';
@@ -1382,10 +1393,6 @@ function viewSvWork(){
       var gSubIt=subItems.filter(function(it){return it.s.code===g.code;});
       if(gSubIt.length)subRow("g|subranga|"+g.code,gSubIt,"Subranga");
     });
-    var svcIt=subItems.filter(function(it){return isSvc(it.s.code);});
-    if(svcIt.length||ownItems.length){namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">PSL</span> Paslaugos</div>';timeHtml+='<div class="gt-band">'+monHtml+projLines+'</div>';
-      if(ownItems.length)subRow("g|svcown|__svc",ownItems,"Mūsų paslaugos",true);
-      if(svcIt.length)subRow("g|subranga|__svc",svcIt,"Subranga");}
     }
     // dienų/savaičių ašis (mėnesiai + dienos arba savaitės) — laiko pusėje
     var dayCells="";
