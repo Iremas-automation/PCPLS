@@ -266,6 +266,8 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .gwin{position:absolute;top:50%;transform:translateY(-50%);height:22px;border-radius:5px;background:rgba(30,94,140,.08);border:1px dashed rgba(30,94,140,.35);z-index:0;}
 .gpd{position:absolute;top:50%;transform:translateY(-50%);height:18px;z-index:1;box-sizing:border-box;border-right:1px solid rgba(255,255,255,.6);}
 .gpd.subc{background:#8B6FC2;}.gbar.subc{background:#8B6FC2;}
+.gn-svco .gn-nm{color:#2E6F7C!important;}
+.gpd.svco{background:#3E8E9E;}.gbar.svco{background:#3E8E9E;}.subav.svco{background:#3E8E9E;}
 .subav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#8B6FC2;color:#fff;font-size:10px;font-weight:800;flex-shrink:0;}
 .asg.asgsub{background:#F1ECFA;border-color:#D7CBEF;}
 .gn-subc .gn-nm{color:#5B3FA0;font-weight:700;}
@@ -612,7 +614,7 @@ function gShort(d){if(!d)return "?";d=String(d).slice(0,10);return d.slice(0,4)=
 function pvShort(n){var p=String(n||"").trim().split(/\s+/);return p.length>1?(p[0]+" "+p[p.length-1].charAt(0)+"."):(p[0]||"");}
 function pvName(email){if(!email)return "";var pe=personByEmail(email);return pe?pe.name:nameOf(email);}
 /* paslaugos kuratorius (PV): „kuruoja:el.paštas" Priskyrimuose, 0 val. */
-function curChip(pr,s){var c=s.curator;if(!c)return "";var nm=pvName(c.email);return '<span class="asg asgcur" data-act="curator" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'" title="Keisti kuruojantį PV">'+avatar(nm)+'<span>'+esc(nm)+'</span><b>PV</b><span class="asg-x" data-act="uncurator" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'" title="Pašalinti">×</span></span>';}
+function curChip(pr,s){var c=s.curator;if(!c)return "";var nm=pvName(c.email);return '<span class="asg asgcur" data-act="curator" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'" title="Keisti kuruojantį PV ir terminą">'+avatar(nm)+'<span>'+esc(nm)+'</span><b>PV</b>'+((c.start||c.end)?termBubbles(c.start,c.end):'')+'<span class="asg-x" data-act="uncurator" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'" title="Pašalinti">×</span></span>';}
 /* Projekto dalis = pradinis įrašas + sutarties papildymai (to paties kodo eilutės „ProjektoDalys" sąraše).
    row: {spId, days, price, mode:"none|mix|full", subPrice, due} */
 function dalysRow(d){var sv=String(d.Subranga||"").toLowerCase();var mode=(sv.indexOf("dalin")>=0)?"mix":((sv.indexOf("taip")>=0||d.Subranga===true)?"full":"none");
@@ -695,7 +697,7 @@ function assemble(raw){
     var stages=baseList.map(function(d){
       var code=d.SkyriausKodas, allP=(prisBy[pn+"|"+code]||[]);
       var subTerms=allP.filter(function(x){return x.isSub;}).map(function(x){return {name:x.subName,pv:x.pv,start:x.start,end:x.end,spId:x.spId};});
-      var curP=allP.find(function(x){return x.isCur;});var curator=curP?{email:curP.email,spId:curP.spId}:null;
+      var curP=allP.find(function(x){return x.isCur;});var curator=curP?{email:curP.email,spId:curP.spId,start:curP.start||"",end:curP.end||""}:null;
       var pris=allP.filter(function(x){return !x.isSub&&!x.isCur;}).map(function(x){var pe=personByEmail(x.email);return {email:x.email,name:pe?pe.name:x.email,hours:x.hours,start:x.start,end:x.end,spId:x.spId};});
       var emails=pris.map(function(x){return x.email;});
       var respName=null; if(emails.length){ var pe=personByEmail(emails[0]); respName=pe?pe.name:null; }
@@ -1208,15 +1210,17 @@ function viewSvWork(){
   var gProjC={},gProj="";
   PROJECTS.filter(function(p){return p.status!=="closed";}).forEach(function(pr){(pr.stages||[]).forEach(function(s){
     if(codes.indexOf(s.code)>=0&&(s.pris||[]).some(function(p){return gBySub[p.email]!=null;}))gProjC[pr.id]=pr;
-    if((codes.indexOf(s.code)>=0||(canSeeSvcSub()&&isSvc(s.code)&&s.sub))&&(s.subTerms||[]).some(function(t){return t.start||t.end;}))gProjC[pr.id]=pr;});});
+    if((codes.indexOf(s.code)>=0||(canSeeSvcSub()&&isSvc(s.code)&&s.sub))&&(s.subTerms||[]).some(function(t){return t.start||t.end;}))gProjC[pr.id]=pr;
+    if(canSeeSvcSub()&&isSvc(s.code)&&!s.sub&&s.curator&&(s.curator.start||s.curator.end))gProjC[pr.id]=pr;});});
   if(state.ganttProj&&gProjC[state.ganttProj])gProj=state.ganttProj;
   function gOpen(key){var v=state.svOpen[key];return v===undefined?!!gProj:!!v;}
   PROJECTS.filter(function(p){return p.status!=="closed"&&(!gProj||p.id===gProj);}).forEach(function(pr){(pr.stages||[]).forEach(function(s){
     if(codes.indexOf(s.code)<0)return;var dl=s.deadline||pr.deadline;(s.pris||[]).forEach(function(p){if(gBySub[p.email]!=null){gBySub[p.email].push({pr:pr,s:s,start:p.start,end:p.end,hours:p.hours});if(p.start||p.end||dl){gAny++;if(p.start)ds.push(p.start);if(p.end)ds.push(p.end);if(dl)ds.push(dl);if(pr.start)ds.push(pr.start);}}});});});
   // subrangos terminai: skyriaus dalys (mano skyriuose) + paslaugos su subranga (PV/ADMIN)
-  var subItems=[],svcSubG=canSeeSvcSub();
+  var subItems=[],ownItems=[],svcSubG=canSeeSvcSub();
   PROJECTS.filter(function(p){return p.status!=="closed"&&(!gProj||p.id===gProj);}).forEach(function(pr){(pr.stages||[]).forEach(function(s){
-    var vis=codes.indexOf(s.code)>=0||(svcSubG&&isSvc(s.code)&&s.sub);if(!vis)return;
+    var vis=codes.indexOf(s.code)>=0||(svcSubG&&isSvc(s.code));if(!vis)return;
+    if(svcSubG&&isSvc(s.code)&&!s.sub&&s.curator&&(s.curator.start||s.curator.end)){var cu=s.curator;ownItems.push({pr:pr,s:s,start:cu.start||cu.end,end:cu.end||cu.start,hours:0,isSub:true,own:true,subName:"",pv:cu.email});gAny++;ds.push(cu.start||cu.end);ds.push(cu.end||cu.start);}
     (s.subTerms||[]).forEach(function(t){if(!t.start&&!t.end)return;subItems.push({pr:pr,s:s,start:t.start||t.end,end:t.end||t.start,hours:0,isSub:true,subName:t.name||"",pv:t.pv||""});gAny++;ds.push(t.start||t.end);ds.push(t.end||t.start);if(pr.start)ds.push(pr.start);if(pr.deadline)ds.push(pr.deadline);});});});
   var ganttHtml;
   if(!gAny){ganttHtml='<div class="empty">'+(gProj?'Šiam projektui terminų nėra.':'Dar nėra priskirtų terminų.')+'</div>';}
@@ -1264,8 +1268,8 @@ function viewSvWork(){
         // kitaip nurodyta pabaiga -> ATGAL prieš pabaigą (dienų skaičius = priskirtos valandos / 8).
         var days=it.isSub?planDaysIn(it.start,it.end):(it.start?planDaysIn(it.start,null,pd):(it.end?planDays(it.end,pd):(dl?planDays(dl,pd):[])));
         var anch=it.start?('nuo '+fmtLT(it.start)):(it.end?('iki '+fmtLT(it.end)):(dl?('iki '+fmtLT(dl)):""));
-        var ttl=it.isSub?('Subranga'+(it.subName?' — '+it.subName:'')+(it.pv?' · kuruoja '+pvName(it.pv):'')+' · '+fmtLT(it.start)+'–'+fmtLT(it.end)):('Suplanuota '+nfD(it.hours)+' d. · '+anch);
-        var cells=days.map(function(ds){var x=px(ds);if(x<0||x>totalW-1)return "";return '<div class="gpd '+(it.isSub?"subc":tone)+'" style="left:'+x+'px;width:'+PXD+'px" title="'+esc(ttl)+'"></div>';}).join("");
+        var ttl=it.own?('Paslauga — '+it.s.name+' · kuruoja '+pvName(it.pv)+' · '+fmtLT(it.start)+'–'+fmtLT(it.end)):it.isSub?('Subranga'+(it.subName?' — '+it.subName:'')+(it.pv?' · kuruoja '+pvName(it.pv):'')+' · '+fmtLT(it.start)+'–'+fmtLT(it.end)):('Suplanuota '+nfD(it.hours)+' d. · '+anch);
+        var cells=days.map(function(ds){var x=px(ds);if(x<0||x>totalW-1)return "";return '<div class="gpd '+(it.own?"svco":it.isSub?"subc":tone)+'" style="left:'+x+'px;width:'+PXD+'px" title="'+esc(ttl)+'"></div>';}).join("");
         return win+cells;}).join("");
       var startM=ps?('<div class="gstart" style="left:'+px(ps)+'px" title="Projekto pradžia '+fmtLT(ps)+'"></div>'):"";
       var term=dl?('<div class="gterm" style="left:'+(px(dl)+PXD)+'px" title="Projekto terminas '+fmtLT(dl)+'"></div>'):"";
@@ -1289,10 +1293,10 @@ function viewSvWork(){
     // surenkam dvi lygiagrečias zonas: fiksuoti vardai (kairėje) + slenkama laiko juosta (dešinėje)
     var namesHtml="",timeHtml="",gKeys=[];
     function subLabel(it){return it.s.name+(it.subName?" · "+it.subName:"");}
-    function subRow(key,items,label){gKeys.push(key);var open=gOpen(key);curAbs="";
-      namesHtml+='<div class="gn-row svclick gn-subc'+(open?" open":"")+'" data-act="svtogg" data-key="'+esc(key)+'" title="Subrangos terminai — paspausk, kad rodytum / slėptum projektus"><span class="caret">'+(open?"▾":"▸")+'</span><span class="subav">S</span><span class="gn-nm">'+esc(label||"Subranga")+'</span><span class="cnt" style="margin-left:auto">'+items.length+'</span></div>';
+    function subRow(key,items,label,own){gKeys.push(key);var open=gOpen(key);curAbs="";
+      namesHtml+='<div class="gn-row svclick gn-subc'+(own?" gn-svco":"")+(open?" open":"")+'" data-act="svtogg" data-key="'+esc(key)+'" title="'+(own?'Paslaugų terminai':'Subrangos terminai')+' — paspausk, kad rodytum / slėptum projektus"><span class="caret">'+(open?"▾":"▸")+'</span><span class="subav'+(own?' svco':'')+'">'+(own?'P':'S')+'</span><span class="gn-nm">'+esc(label||"Subranga")+'</span><span class="cnt" style="margin-left:auto">'+items.length+'</span></div>';
       var bars=items.map(function(it){var left=Math.max(0,px(it.start)),w=Math.max(PXD,px(it.end)-px(it.start)+PXD);
-        return {cls:"subc",left:left,w:w,tip:"Nr. "+it.pr.id+" — "+subLabel(it)+(it.pv?" · kuruoja "+pvName(it.pv):"")+" · "+fmtLT(it.start)+" – "+fmtLT(it.end),label:it.pr.id+" · "+subLabel(it)+(it.pv?" · PV "+pvShort(pvName(it.pv)):"")};});bars=gBars(bars);
+        return {cls:it.own?"svco":"subc",left:left,w:w,tip:"Nr. "+it.pr.id+" — "+subLabel(it)+(it.pv?" · kuruoja "+pvName(it.pv):"")+" · "+fmtLT(it.start)+" – "+fmtLT(it.end),label:it.pr.id+" · "+subLabel(it)+(it.pv?" · PV "+pvShort(pvName(it.pv)):"")};});bars=gBars(bars);
       timeHtml+='<div class="gt-row"><div class="gtrack">'+trackBg+bars+'</div></div>';
       if(open){var byK={},kOrder=[];items.forEach(function(it){var k=it.pr.id+"|"+it.s.code;if(!byK[k]){byK[k]=[];kOrder.push(k);}byK[k].push(it);});
         kOrder.sort(function(a,b){return String(byK[a][0].start).localeCompare(String(byK[b][0].start));});
@@ -1325,6 +1329,7 @@ function viewSvWork(){
         }
       });
       if(subItems.length&&(!gFocus||gFocus==="subranga")){if(gFocus==="subranga"&&state.svOpen["p|subranga"]===undefined)state.svOpen["p|subranga"]=true;subRow("p|subranga",subItems,"Subranga");}
+      if(ownItems.length&&!gFocus)subRow("p|svcown",ownItems,"Paslaugos",true);
     } else {
     var gGroups=codes.map(function(c){return {code:c,name:skyriusName(c),subs:subs.filter(function(x){return (x.depts||[]).indexOf(c)>=0&&(!gProj||(gBySub[x.email]||[]).some(function(it){return it.s.code===c;}));})};}).filter(function(g){return g.subs.length||subItems.some(function(it){return it.s.code===g.code;});});
     gGroups.forEach(function(g){
@@ -1357,7 +1362,9 @@ function viewSvWork(){
       if(gSubIt.length)subRow("g|subranga|"+g.code,gSubIt,"Subranga");
     });
     var svcIt=subItems.filter(function(it){return isSvc(it.s.code);});
-    if(svcIt.length){namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">PSL</span> Paslaugos</div>';timeHtml+='<div class="gt-band"></div>';subRow("g|subranga|__svc",svcIt,"Subranga");}
+    if(svcIt.length||ownItems.length){namesHtml+='<div class="gn-band"><span class="gh-nr" style="background:var(--steel-500)">PSL</span> Paslaugos</div>';timeHtml+='<div class="gt-band"></div>';
+      if(ownItems.length)subRow("g|svcown|__svc",ownItems,"Mūsų paslaugos",true);
+      if(svcIt.length)subRow("g|subranga|__svc",svcIt,"Subranga");}
     }
     // dienų/savaičių ašis (mėnesiai + dienos arba savaitės) — laiko pusėje
     var dayCells="";
@@ -1381,7 +1388,7 @@ function viewSvWork(){
   var assignSection='<div class="section"><div class="sec-bar"><span class="eyebrow">Projektų dalys</span>'+svSortBtn+'</div>'+partsTable+'</div>';
   var loadSection='<div class="section"><div class="sec-bar"><span class="eyebrow">Darbuotojų užimtumas — '+subs.length+'</span></div><div class="gtbl"><div class="gr th svsub"><span>Darbuotojas</span><span class="r">Projektų</span><span class="r">Suplanuota</span><span class="r">Pradirbta</span><span class="r">Šios sav. apkrova</span></div>'+(loadBody||'<div class="empty">Skyriuje nėra darbuotojų.</div>')+'</div></div>';
   var zoomCtl='<div class="gzoom"><span class="eyebrow" style="letter-spacing:0;text-transform:none">Mastelis</span><button class="btn sm" data-act="gzoom" data-d="-1" title="Mažinti — daugiau mėnesių">–</button><button class="btn sm" data-act="gzoom" data-d="1" title="Didinti — daugiau detalių">+</button></div>';
-  var scheduleSection='<div class="section gsec">'+ganttHtml+'<div class="legend"><span><i style="background:var(--green)"></i>suplanuota</span><span><i style="background:var(--amber)"></i>terminas ≤7 d.</span><span><i style="background:var(--red)"></i>pradelsta</span><span><i style="background:rgba(46,139,87,.12);border:1px solid rgba(46,139,87,.34)"></i>projekto trukmė</span><span><i style="background:rgba(110,175,235,.55)"></i>atostogos</span><span><i style="background:rgba(220,110,95,.32)"></i>nedarbingumas</span><span><i style="background:rgba(150,115,205,.36)"></i>komandiruotė</span><span><i style="background:#8B6FC2"></i>subranga</span>'+(state.ganttByPerson?'<span><i style="background:rgba(230,150,30,.8)"></i>2 darbai</span><span><i style="background:rgba(200,50,50,.85)"></i>3+ darbai</span>':'')+'</div></div>';
+  var scheduleSection='<div class="section gsec">'+ganttHtml+'<div class="legend"><span><i style="background:var(--green)"></i>suplanuota</span><span><i style="background:var(--amber)"></i>terminas ≤7 d.</span><span><i style="background:var(--red)"></i>pradelsta</span><span><i style="background:rgba(46,139,87,.12);border:1px solid rgba(46,139,87,.34)"></i>projekto trukmė</span><span><i style="background:rgba(110,175,235,.55)"></i>atostogos</span><span><i style="background:rgba(220,110,95,.32)"></i>nedarbingumas</span><span><i style="background:rgba(150,115,205,.36)"></i>komandiruotė</span><span><i style="background:#8B6FC2"></i>subranga</span><span><i style="background:#3E8E9E"></i>paslaugos</span>'+(state.ganttByPerson?'<span><i style="background:rgba(230,150,30,.8)"></i>2 darbai</span><span><i style="background:rgba(200,50,50,.85)"></i>3+ darbai</span>':'')+'</div></div>';
   var svBody=svv==="assign"?assignSection:svv==="schedule"?scheduleSection:loadSection;
   var gModeSeg='<div class="statseg gmode">'+[["dept","Pagal skyrius"],["person","Pagal darbuotoją"]].map(function(m){var on=(m[0]==="person")===!!state.ganttByPerson;return '<button class="segbtn'+(on?" on":"")+'" data-act="gmode" data-v="'+m[0]+'">'+m[1]+'</button>';}).join("")+'</div>';
   var vacHead='<button class="btn sm" data-act="vacopen" title="Įvesti kolegos atostogas">'+IC.plus+' Atostogos</button>';
@@ -1546,6 +1553,8 @@ function viewModal(){
     var cPr=projById(m.pid)||{},cSt=((cPr.stages)||[]).find(function(x){return x.code===m.code;})||{};
     inner='<div class="form"><h3>Kuruojantis PV</h3><p class="sub">Nr. '+esc(cPr.id||"")+' · '+esc(cSt.name||m.code)+'</p>'+
       '<label class="field"><span class="eyebrow">Projekto vadovas</span><select class="sel" id="cur-pv"><option value="">— pasirink PV —</option>'+pmOptions(cSt.curator?cSt.curator.email:(cPr.pm||""))+'</select></label>'+
+      '<div class="two"><label class="field"><span class="eyebrow">Termino pradžia</span>'+dField("cur-start",cSt.curator?cSt.curator.start:"","inp")+'</label>'+
+      '<label class="field"><span class="eyebrow">Termino pabaiga</span>'+dField("cur-end",(cSt.curator&&cSt.curator.end)?cSt.curator.end:(cSt.deadline||""),"inp")+'</label></div>'+
       '<button class="btn primary wide" data-act="cursave">Išsaugoti</button></div>';
   } else if(m.type==="subterm"){
     var tPr=projById(m.pid)||{},tSt=((tPr.stages)||[]).find(function(x){return x.code===m.code;})||{},tEx=m.sp?((tSt.subTerms||[]).find(function(x){return String(x.spId)===String(m.sp);})):null;
@@ -1716,11 +1725,15 @@ async function saveSubTerm(){var m=state.modal||{};var pr=projById(m.pid);if(!pr
 }
 async function saveCurator(){var m=state.modal||{};var pr=projById(m.pid);if(!pr)return;var st=(pr.stages||[]).find(function(x){return x.code===m.code;});if(!st)return;
   var pv=(val("cur-pv")||"").trim().toLowerCase();if(!pv){alert("Pasirink projekto vadovą.");return;}
+  var a=val("cur-start"),b=val("cur-end"),iso=/^\d{4}-\d{2}-\d{2}$/;var miss=[];if(!iso.test(a))miss.push("pradžią");if(!iso.test(b))miss.push("pabaigą");
+  if(miss.length){alert("Nurodyk paslaugos termino "+miss.join(" ir ")+".");var fe=document.getElementById(!iso.test(a)?"cur-start":"cur-end");if(fe){fe.classList.add("inp-err");fe.focus();}return;}
+  if(b<a){alert("Pabaiga negali būti ankstesnė už pradžią.");return;}
   state.modal=null;
   await withSave(async function(){
-    if(st.curator&&st.curator.spId) await patchItem(L.priskyrimai,st.curator.spId,{DarbuotojoElPastas:"kuruoja:"+pv,PlanuotosValandos:0});
-    else { var res=await addItem(L.priskyrimai,{Title:pr.id,ProjektoNr:pr.id,SkyriausKodas:st.code,DarbuotojoElPastas:"kuruoja:"+pv,PlanuotosValandos:0}); st.curator={email:pv,spId:res.id}; }
-    st.curator.email=pv;
+    var body={DarbuotojoElPastas:"kuruoja:"+pv,PlanuotosValandos:0,Pradzia:spDate(a),Pabaiga:spDate(b)};
+    if(st.curator&&st.curator.spId) await patchItem(L.priskyrimai,st.curator.spId,body);
+    else { var res=await addItem(L.priskyrimai,Object.assign({Title:pr.id,ProjektoNr:pr.id,SkyriausKodas:st.code},body)); st.curator={email:pv,spId:res.id}; }
+    st.curator.email=pv;st.curator.start=a;st.curator.end=b;
   });
 }
 async function delCurator(pid,code){var pr=projById(pid);var st=pr&&(pr.stages||[]).find(function(x){return x.code===code;});if(!st||!st.curator)return;
