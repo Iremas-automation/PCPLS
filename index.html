@@ -2107,8 +2107,9 @@ document.addEventListener("click",function(e){
   else if(a==="statnow"){state.statOff=0;render();}
   else if(a==="addmyproj"){state.modal={type:"projentry"};render();}
   else if(a==="savemyproj"){var nr=(val("mp-nr")||"").trim().replace(/^nr\.?\s*/i,"");var code=(val("mp-code")||"").trim()||"-";if(!nr){alert("Įvesk projekto Nr.");return;}
-    var kn=knownProjNr(nr);if(!kn&&!/p$/i.test(nr))kn=knownProjNr(nr+"P");
-    if(kn)nr=kn;else if(!/p$/i.test(nr)){alert("Projekto Nr. turi baigtis raide P (pvz. 1033P).");return;}else nr=nr.toUpperCase();
+    /* Nr. formatas: ...P arba ...P1, ...P2 (išskaidyti projektai) */
+    var pOk=/p\d*$/i;var kn=knownProjNr(nr);if(!kn&&!pOk.test(nr))kn=knownProjNr(nr+"P");
+    if(kn)nr=kn;else if(!pOk.test(nr)){alert("Projekto Nr. turi baigtis raide P arba P ir skaičiumi (pvz. 1033P, 1007P1).");return;}else nr=nr.toUpperCase();
     if(code==="-"&&myTableHas(nr)){alert("Projektas Nr. "+nr+" jau yra tavo lentelėje.");return;}state.myExtra=(state.myExtra||[]);if(!state.myExtra.some(function(e){return e.pid===nr&&(e.code||"-")===code;}))state.myExtra.push({pid:nr,code:code});var hs=loadHidden();var hi=hs.indexOf(nr);if(hi>=0){hs.splice(hi,1);saveHidden(hs);}state.modal=null;render();}
   else if(a==="rmextra"){var rp=el.getAttribute("data-pid"),rc=el.getAttribute("data-code");state.myExtra=(state.myExtra||[]).filter(function(e){return !(e.pid===rp&&(e.code||"-")===rc);});render();}
   else if(a==="delmyproj"){state.modal={type:"finishproj",pid:el.getAttribute("data-pid")};render();}
