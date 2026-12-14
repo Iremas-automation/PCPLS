@@ -312,7 +312,7 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .gr .r{text-align:right;justify-content:flex-end;display:flex;align-items:center;gap:5px;}
 .gr .who{display:flex;align-items:center;gap:8px;font-size:12.5px;}.gr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .stg{grid-template-columns:minmax(160px,2fr) 230px 88px 84px 82px minmax(110px,1fr);}
-.rev{grid-template-columns:1fr 100px 120px 36px;}.disc{grid-template-columns:minmax(150px,2fr) 100px 100px 100px 110px;}.perp{grid-template-columns:1fr 110px 90px 90px;}
+.rev{grid-template-columns:1fr 100px 120px 36px;}.disc{grid-template-columns:minmax(150px,2fr) 72px 82px 66px 110px 100px 100px 116px;}.perp{grid-template-columns:1fr 110px 90px 90px;}
 .gr.row.phrow{font-weight:600;background:#F3F6F8;}
 .gr.row.perpday{min-height:32px;background:var(--panel);}
 .gr.row.perpday .dayc{padding-left:20px;font-size:12px;color:var(--steel-700);font-family:var(--mono);}
@@ -1138,18 +1138,22 @@ function viewPelningumas(){
     var subTag=subTagHtml(s);
     var noDays=!s.sub&&!(s.soldDays>0)&&(!isSvc(s.code)||stageSpent(p.id,s.code)>0);
     if(noDays){var avg=projAvgRate(p);subTag+=' <span class="warnchip" title="'+esc("Nenurodytos darbo dienos — "+(avg>0?("sąnaudos įvertintos projekto vidutiniu įkainiu ("+eur(avg)+"/d.)"):"sąnaudos neįvertintos (0 €)")+". Įvesk numatytas darbo dienas „Projektai“ skiltyje.")+'">⚠ nenurodytos dienos</span>';}
-    return '<div class="gr row disc"><span style="font-weight:600;font-size:12.5px">'+esc(s.name)+subTag+'</span>'+soldCell+subCell+'<span class="r mono">'+eur(c)+'</span><span class="r mono '+(lik!=null?(lik<0?"neg":"pos"):"")+'">'+(lik!=null?eur(lik):"—")+'</span></div>';}
+    var plH=stagePlanned(s),spH=stageSpent(p.id,s.code),lfH=plH-spH;tPl+=plH;tSp+=spH;tSold+=(base||0);tSub+=subS;tEmp+=c;if(lik!=null)tLik+=lik;
+    var dayCells='<span class="r mono">'+nfD(plH)+'</span><span class="r mono">'+nfD(spH)+'</span><span class="r mono '+(lfH<0?"neg":"")+'">'+nfD(lfH)+'</span>';
+    return '<div class="gr row disc"><span style="font-weight:600;font-size:12.5px">'+esc(s.name)+subTag+'</span>'+dayCells+soldCell+subCell+'<span class="r mono">'+eur(c)+'</span><span class="r mono '+(lik!=null?(lik<0?"neg":"pos"):"")+'">'+(lik!=null?eur(lik):"—")+'</span></div>';}
+  var tPl=0,tSp=0,tSold=0,tSub=0,tEmp=0,tLik=0;
   var discP=p.stages.filter(function(s){return !isSvc(s.code);}),svcP=p.stages.filter(function(s){return isSvc(s.code);});
   var discRows=(discP.length&&svcP.length)
     ? '<div class="grp-sub">Skyrių dalys</div>'+discP.map(discRow).join("")+'<div class="grp-sub">Parduotos paslaugos</div>'+svcP.map(discRow).join("")
     : discP.map(discRow).join("")+svcP.map(discRow).join("");
+  if(p.stages.length)discRows+='<div class="gr row disc stgtot"><span>IŠ VISO</span><span class="r mono">'+nfD(tPl)+'</span><span class="r mono">'+nfD(tSp)+'</span><span class="r mono '+(tPl-tSp<0?"neg":"")+'">'+nfD(tPl-tSp)+'</span><span class="r mono">'+eur(tSold)+'</span><span class="r mono '+(tSub>0?"neg":"muted")+'">'+(tSub>0?"−"+eur(tSub):"—")+'</span><span class="r mono">'+eur(tEmp)+'</span><span class="r mono '+(tLik<0?"neg":"pos")+'">'+eur(tLik)+'</span></div>';
   return '<div class="pane"><div class="pane-head"><div><span class="eyebrow">Vadovams</span><h1>Pelningumas</h1></div>'+
     '<div class="filters"><div class="fl"><span class="eyebrow">Projektas</span><select class="sel" id="f-pel">'+opts+'</select></div></div></div>'+
     '<div class="psum"><div class="pcard"><div class="pl">Pajamos</div><div class="pv">'+eur(pr.rev)+'</div><div class="psub">'+(pr.fromSold?"iš parduotų dalių ir paslaugų":(pr.scale!==1?"pagal sutartį (įkainiai perskaičiuoti)":"pagal sutartis"))+'</div></div>'+
     '<div class="pcard"><div class="pl">Subrangai</div><div class="pv">'+eur(pr.sub)+'</div></div>'+
     '<div class="pcard"><div class="pl">Darbuotojų sąnaudos</div><div class="pv">'+eur(pr.emp)+'</div><div class="psub">išdirbtos d. × įkainis</div></div>'+
     '<div class="pcard '+(pr.profit>=0?"profit":"loss")+'"><div class="pl">Pelnas / nuostolis</div><div class="pv">'+eur(pr.profit)+'</div><div class="psub">pajamos − subrangai − darbuotojai</div></div></div>'+
-    '<div class="section"><div class="sec-bar"><span class="eyebrow">Skyrių / dalių būklė</span></div>'+(pr.scale!==1?'':'')+'<div class="gtbl"><div class="gr th disc"><span>Projekto dalis</span><span class="r">Parduota</span><span class="r">Subrangai</span><span class="r">Pradirbta</span><span class="r">Likęs biudžetas</span></div>'+(discRows||'<div class="empty">Dalių nėra.</div>')+'</div></div></div>';
+    '<div class="section"><div class="sec-bar"><span class="eyebrow">Skyrių / dalių būklė</span></div>'+(pr.scale!==1?'':'')+'<div class="gtbl"><div class="gr th disc"><span>Projekto dalis</span><span class="r">Planas, d.</span><span class="r">Sugaišta, d.</span><span class="r">Liko, d.</span><span class="r">Parduota</span><span class="r">Subrangai</span><span class="r">Pradirbta</span><span class="r">Likęs biudžetas</span></div>'+(discRows||'<div class="empty">Dalių nėra.</div>')+'</div></div></div>';
 }
 function filteredRegs(){return state.regs.filter(function(r){var okd=(!state.fFrom||r.date>=state.fFrom)&&(!state.fTo||r.date<=state.fTo);return okd&&(state.fUser==="all"||r.who===state.fUser)&&(state.fProj==="all"||r.pid===state.fProj);});}
 function allMonths(){var s={};state.regs.forEach(function(r){if(r.date)s[r.date.slice(0,7)]=1;});return Object.keys(s).sort();}
