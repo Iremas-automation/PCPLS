@@ -760,6 +760,8 @@ function assemble(raw){
     if(seen[k]) continue; seen[k]=1; if(DELETED_IDS[r.pid]) continue; state.regs.unshift(r); }
   state.absences=(raw.nebuvimai||[]).map(function(f){return {email:(F(f,"DarbuotojoElPastas")||"").toLowerCase(),date:dOnly(f.Data),type:(f.Tipas||"").trim().toUpperCase().slice(0,1),spId:f.__id};}).filter(function(a){return a.email&&a.date&&a.type;});
   absMap={}; state.absences.forEach(function(a){absMap[a.email+"|"+a.date]=a;});
+  // dieną, kai pažymėtas nebuvimas (atostogos / nedarbingumas / komandiruotė), tos dienos valandos neskaičiuojamos niekur
+  state.regs=state.regs.filter(function(r){return !absMap[(r.whoEmail||"")+"|"+r.date];});
   // daliai priskirtos subrangos: paskaičiuojam, kiek € ir kiek dienų atimti iš dalies parduoto biudžeto
   PROJECTS.forEach(function(p){(p.stages||[]).forEach(function(s){
     var ss=(p.subrangai||[]).reduce(function(a,r){return a+((r.code&&r.code===s.code)?(r.sum||0):0);},0);
@@ -1757,8 +1759,13 @@ async function clearCell(){ var m=state.modal;state.modal=null;
     state.regs=state.regs.filter(function(r){return !(r.who===state.me&&r.pid===m.pid&&r.code===m.code&&r.date===m.date);});
   });
 }
-async function setAbsence(date,type){ state.modal=null;
-  await withSave(async function(){
+/* pažymint nebuvimą — tos dienos įrašytos valandos pašalinamos (kitaip jos liktų paslėptos ir būtų skaičiuojamos) */
+function regsOnDays(email,days){email=(email||"").toLowerCase();var set={};days.forEach(function(d){set[d]=1;});return state.regs.filter(function(r){return (r.whoEmail||"").toLowerCase()===email&&set[r.date];});}
+function confirmDropRegs(regs,who){if(!regs.length)return true;var h=regs.reduce(function(a,r){return a+(r.hours||0)+(r.ot||0);},0);var ds=regs.map(function(r){return r.date;}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();
+  return confirm((who?who+": ":"")+(ds.length===1?fmtLT(ds[0])+" ":"šiomis dienomis ("+ds.map(fmtLT).join(", ")+") ")+"įrašyta "+nf(h)+" val. Pažymėjus nebuvimą jos bus pašalintos. Tęsti?");}
+async function dropRegs(regs){for(var i=0;i<regs.length;i++){if(regs[i].spId)await delItem(L.darboLaikas,regs[i].spId);}var ids=regs;state.regs=state.regs.filter(function(r){return ids.indexOf(r)<0;});}
+async function setAbsence(date,type){ var dr=regsOnDays(state.meEmail,[date]);if(!confirmDropRegs(dr,""))return; state.modal=null;
+  await withSave(async function(){ await dropRegs(dr);
     var key=state.meEmail+"|"+date, ex=absMap[key];
     if(ex){ if(ex.spId) await patchItem(L.nebuvimai,ex.spId,{Tipas:type}); ex.type=type; }
     else { var res=await addItem(L.nebuvimai,{Title:state.meEmail,DarbuotojoElPastas:state.meEmail,Data:spDate(date),Tipas:type});
@@ -1811,8 +1818,10 @@ async function saveVacation(){var m=state.modal||{};
   var days=workdaysBetween(from,to);
   if(!days.length){alert("Pasirinktame laikotarpyje nėra darbo dienų.");return;}
   if(days.length>65){alert("Per ilgas laikotarpis ("+days.length+" d. d.). Įvesk iki 13 savaičių.");return;}
+  var dr=regsOnDays(email,days),pe0=personByEmail(email);if(!confirmDropRegs(dr,pe0?pe0.name:email))return;
   state.modal={type:"vac",email:email};
   await withSave(async function(){
+    await dropRegs(dr);
     for(var i=0;i<days.length;i++){var d=days[i],key=email+"|"+d,ex=absMap[key];
       if(ex){ if(ex.type!==type){ if(ex.spId) await patchItem(L.nebuvimai,ex.spId,{Tipas:type}); ex.type=type; } }
       else { var res=await addItem(L.nebuvimai,{Title:email,DarbuotojoElPastas:email,Data:spDate(d),Tipas:type});
