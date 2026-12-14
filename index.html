@@ -385,6 +385,7 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .sheet.dragging{box-shadow:0 18px 50px rgba(0,0,0,.35);}
 [data-ged]{cursor:pointer;}
 .psum2{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0;}
+.gday.hol,.hc.head.hol .dn{color:#B23A2B;font-weight:800;}
 .rmextra{margin-left:auto;cursor:pointer;opacity:.55;display:inline-flex;}.rmextra:hover{opacity:1;}
 .subradios{display:flex;flex-direction:column;gap:4px;margin-top:4px;}.subradios .chk{margin:0;}
 .svhead-r .sel.gpsel{width:auto;min-width:150px;max-width:190px;height:34px;padding:4px 28px 4px 10px;font-size:12.5px;font-weight:600;}
@@ -547,6 +548,16 @@ function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function pad2(n){return (n<10?"0":"")+n;}
 function numOr(v,def){if(v===null||v===undefined||v==="")return def;var n=Number(v);return isNaN(n)?def:n;}
 function isoD(d){var x=new Date(d);return x.getFullYear()+"-"+pad2(x.getMonth()+1)+"-"+pad2(x.getDate());}
+/* Lietuvos valstybinės šventės (nedarbo dienos, DK 123 str.): fiksuotos + antroji Velykų diena */
+var HOL_NAMES={"01-01":"Naujieji metai","02-16":"Vasario 16-oji","03-11":"Kovo 11-oji","05-01":"Gegužės 1-oji","06-24":"Joninės","07-06":"Valstybės diena","08-15":"Žolinė","11-01":"Visų šventųjų diena","11-02":"Vėlinės","12-24":"Kūčios","12-25":"Kalėdos","12-26":"Kalėdos"};
+var _HOLY={};
+function holidaysOf(y){if(_HOLY[y])return _HOLY[y];var m={};Object.keys(HOL_NAMES).forEach(function(k){m[y+"-"+k]=HOL_NAMES[k];});
+  /* Velykos (Grigaliaus kalendorius) -> antroji Velykų diena */
+  var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),mon=Math.floor((h+l-7*mm+114)/31),day=((h+l-7*mm+114)%31)+1;
+  var em=new Date(y,mon-1,day+1);m[isoD(em)]="Antroji Velykų diena";_HOLY[y]=m;return m;}
+function holidayName(ds){ds=String(ds||"").slice(0,10);if(ds.length<10)return "";return holidaysOf(Number(ds.slice(0,4)))[ds]||"";}
+/* nedarbo diena: savaitgalis arba valstybinė šventė */
+function isOffDay(d){var x=(d instanceof Date)?d:new Date(String(d).slice(0,10)+"T00:00:00");var w=x.getDay();return w===0||w===6||!!holidayName(isoD(x));}
 function iso(off){return isoD(addDays(today,off));}
 function dOnly(s){return s?String(s).slice(0,10):"";}
 function spDate(s){var d=dOnly(s);return d?d+"T12:00:00Z":null;}
@@ -559,11 +570,11 @@ function initials(n){return (n||"?").split(" ").map(function(w){return w[0];}).j
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
 var WD=["Sk","Pr","An","Tr","Kt","Pn","Št"];
 var LTM=["sausio","vasario","kovo","balandžio","gegužės","birželio","liepos","rugpjūčio","rugsėjo","spalio","lapkričio","gruodžio"];
-function recentWorkdays(n){var out=[],d=new Date(today);while(out.length<n){var w=d.getDay();if(w!==0&&w!==6)out.push(isoD(d));d=addDays(d,-1);}return out;}
+function recentWorkdays(n){var out=[],d=new Date(today);while(out.length<n){if(!isOffDay(d))out.push(isoD(d));d=addDays(d,-1);}return out;}
 var WB=recentWorkdays(60), DAYS=WB.slice(0,10).reverse();
 function monthAllDays(off){off=off||0;var base=new Date(today.getFullYear(),today.getMonth()+off,1);var m=base.getMonth();var out=[];var d=new Date(base.getFullYear(),m,1);while(d.getMonth()===m){out.push(isoD(d));d=addDays(d,1);}return out;}
-function isWeekend(ds){var w=new Date(ds+"T00:00:00").getDay();return w===0||w===6;}
-function monthWorkdays(off){off=off||0;var base=new Date(today.getFullYear(),today.getMonth()+off,1);var m=base.getMonth();var out=[];var d=new Date(base.getFullYear(),m,1);while(d.getMonth()===m){var w=d.getDay();if(w!==0&&w!==6)out.push(isoD(d));d=addDays(d,1);}return out;}
+function isWeekend(ds){return isOffDay(ds);}
+function monthWorkdays(off){off=off||0;var base=new Date(today.getFullYear(),today.getMonth()+off,1);var m=base.getMonth();var out=[];var d=new Date(base.getFullYear(),m,1);while(d.getMonth()===m){if(!isOffDay(d))out.push(isoD(d));d=addDays(d,1);}return out;}
 function monthLabelOf(off){off=off||0;var b=new Date(today.getFullYear(),today.getMonth()+(off||0),1);return b.toLocaleDateString("lt-LT",{year:"numeric",month:"long"});}
 function nfD(h){var d=(h||0)/CAP;var r=Math.round(d*10)/10;return (r%1===0?String(r):r.toFixed(1)).replace(".",",");}
 
@@ -759,8 +770,8 @@ var absMap={};
 var ABS_LT={A:"Atostogos",L:"Liga / nedarbingumas",K:"Komandiruotė"};
 function absenceOf(email,date){var a=absMap[(email||"").toLowerCase()+"|"+date];return a?a.type:null;}
 function myAbsence(date){return absenceOf(state.meEmail,date);}
-function nextWorkday(ds){var d=new Date(ds+"T00:00:00");do{d.setDate(d.getDate()+1);}while(d.getDay()===0||d.getDay()===6);return isoD(d);}
-function workdaysBetween(from,to){var out=[];if(!from||!to)return out;var d=new Date(from+"T00:00:00"),e=new Date(to+"T00:00:00"),g=0;while(d<=e&&g<400){var w=d.getDay();if(w!==0&&w!==6)out.push(isoD(d));d.setDate(d.getDate()+1);g++;}return out;}
+function nextWorkday(ds){var d=new Date(ds+"T00:00:00");do{d.setDate(d.getDate()+1);}while(isOffDay(d));return isoD(d);}
+function workdaysBetween(from,to){var out=[];if(!from||!to)return out;var d=new Date(from+"T00:00:00"),e=new Date(to+"T00:00:00"),g=0;while(d<=e&&g<400){if(!isOffDay(d))out.push(isoD(d));d.setDate(d.getDate()+1);g++;}return out;}
 /* darbuotojo nebuvimai sugrupuoti į laikotarpius (iš eilės einančios darbo dienos, tas pats tipas) */
 function absPeriods(email){var me=(email||"").toLowerCase();var list=state.absences.filter(function(a){return a.email===me;}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
   var out=[];list.forEach(function(a){var last=out[out.length-1];if(last&&last.type===a.type&&nextWorkday(last.to)===a.date){last.to=a.date;last.n++;}else out.push({type:a.type,from:a.date,to:a.date,n:1});});return out;}
@@ -785,7 +796,7 @@ function soldPriceEff(p,s){var base=soldSum(p,s);if(base==null)return null;var r
 function soldDaysEff(p,s){var dd=(s.soldDays||0)-(s.subDays||0);return dd<0?0:dd;}
 /* perskaičiuoja dalims priskirtų subrangų sumas/dienas (po pridėjimo/šalinimo be perkrovimo) */
 function recalcStageSub(p){(p.stages||[]).forEach(function(s){var ss=(p.subrangai||[]).reduce(function(a,r){return a+((r.code&&r.code===s.code)?(r.sum||0):0);},0);s.subSum=ss;s.subDays=calcSubDays(s,ss);});}
-function workdaysUntil(dstr){ if(!dstr)return null; var end=new Date(dstr); if(isNaN(end))return null; if(isoD(end)<isoD(today))return 0; var n=0,d=addDays(today,1); while(isoD(d)<=isoD(end)){ var w=d.getDay(); if(w!==0&&w!==6)n++; d=addDays(d,1);} return n; }
+function workdaysUntil(dstr){ if(!dstr)return null; var end=new Date(dstr); if(isNaN(end))return null; if(isoD(end)<isoD(today))return 0; var n=0,d=addDays(today,1); while(isoD(d)<=isoD(end)){ if(!isOffDay(d))n++; d=addDays(d,1);} return n; }
 /* projektas rizikuoja: bent vienai daliai liko daugiau darbo (d.) nei darbo dienų iki jos termino */
 function projectRisk(p){ if(p.status==="closed"||!p.deadline)return false;
   return (p.stages||[]).some(function(s){ var rem=(stagePlanned(s)-stageSpent(p.id,s.code))/CAP; if(rem<=0)return false; var wd=workdaysUntil(s.deadline||p.deadline); return wd!==null&&rem>wd; }); }
@@ -1043,7 +1054,7 @@ function viewMine(){
   var items=myStages();
   var MD=monthAllDays(state.tsOff); // rodomos visos dienos; savaitgaliai pilki ir nepildomi
   var head='<div class="hc head sticky">Dalis</div>';
-  MD.forEach(function(d){var dt=new Date(d),td=d===isoD(today);head+='<div class="hc head'+(td?" today":"")+(isWeekend(d)?" we":"")+'"><span class="wd">'+WD[dt.getDay()]+'</span><span class="dn">'+dt.getDate()+'</span></div>';});
+  MD.forEach(function(d){var dt=new Date(d),td=d===isoD(today);var hnm=holidayName(d);head+='<div class="hc head'+(td?" today":"")+(isWeekend(d)?" we":"")+(hnm?" hol":"")+'"'+(hnm?' title="'+esc(hnm)+'"':'')+'><span class="wd">'+WD[dt.getDay()]+'</span><span class="dn">'+dt.getDate()+'</span></div>';});
   head+='<div class="hc head tot">Viso</div>';
   var tsReal=items.concat(standingItems());
   var covered={};tsReal.forEach(function(it){covered[it.p.id+"||"+it.s.code]=1;});
@@ -1266,7 +1277,7 @@ function viewSvWork(){
     function px(dstr){return daysBetween(fromDt,new Date(dstr+"T00:00:00"))*PXD;}
     var tdx=px(isoD(today)),todayLine=(tdx>=0&&tdx<=totalW)?'<div class="gtoday" style="left:'+tdx+'px"></div>':'';
     // savaitgalių stulpeliai (tik dienų mastelyje) — kad aiškiai matytųsi
-    var weHtml="";if(showDays){for(var wi=0;wi<span;wi++){var wdt=new Date(fromDt);wdt.setDate(wdt.getDate()+wi);var ww=wdt.getDay();if(ww===0||ww===6)weHtml+='<div class="gwe" style="left:'+(wi*PXD)+'px;width:'+PXD+'px"></div>';}}
+    var weHtml="";if(showDays){for(var wi=0;wi<span;wi++){var wdt=new Date(fromDt);wdt.setDate(wdt.getDate()+wi);if(isOffDay(wdt)){var whn=holidayName(isoD(wdt));weHtml+='<div class="gwe'+(whn?" hol":"")+'" style="left:'+(wi*PXD)+'px;width:'+PXD+'px"'+(whn?' title="'+esc(whn)+'"':'')+'></div>';}}}
     // mėnesių ribos — punktyrinės vertikalios linijos per visą grafiką
     var monHtml="";(function(){var md=new Date(fromDt.getFullYear(),fromDt.getMonth()+1,1);while(md<=toDt){var mx=px(isoD(md));if(mx>0&&mx<totalW)monHtml+='<div class="gmon" style="left:'+mx+'px"></div>';md=new Date(md.getFullYear(),md.getMonth()+1,1);}})();
     // pasirinkus vieną projektą — jo pradžios ir pabaigos linijos per visas eilutes
@@ -1279,9 +1290,9 @@ function viewSvWork(){
     function vacBtn(sub){var ps=absPeriods(sub.email).filter(function(q){return q.to>=isoD(today);});
       var tip=ps.length?("Nebuvimai: "+ps.map(function(q){return (ABS_LT[q.type]||q.type)+" "+fmtLT(q.from)+(q.to!==q.from?"–"+fmtLT(q.to):"");}).join("; ")+" · spausk, kad keistum"):"Įvesti atostogas";
       return '<span class="gvac'+(ps.length?" has":"")+'" data-act="vacopen" data-email="'+esc(sub.email)+'" title="'+esc(tip)+'">'+(ps.length?"A":"+A")+'</span>';}
-    function planDays(endIso,n){var out=[];if(!endIso||n<=0)return out;var d=new Date(endIso+"T00:00:00"),guard=0;while(out.length<n&&guard<500){var wd=d.getDay();if(wd!==0&&wd!==6)out.unshift(isoD(d));d.setDate(d.getDate()-1);guard++;}return out;}
+    function planDays(endIso,n){var out=[];if(!endIso||n<=0)return out;var d=new Date(endIso+"T00:00:00"),guard=0;while(out.length<n&&guard<500){if(!isOffDay(d))out.unshift(isoD(d));d.setDate(d.getDate()-1);guard++;}return out;}
     // DARBO dienos lange [startIso..endIso], nuo pradžios pirmyn (savaitgaliai praleidžiami), iki n dienų (neperžengiant lango)
-    function planDaysIn(startIso,endIso,n){var out=[];if(!startIso)return out;var d=new Date(startIso+"T00:00:00"),end=endIso?new Date(endIso+"T00:00:00"):null,lim=(n&&n>0)?n:9999,guard=0;while(out.length<lim&&guard<800){if(end&&d>end)break;var wd=d.getDay();if(wd!==0&&wd!==6)out.push(isoD(d));d.setDate(d.getDate()+1);guard++;}return out;}
+    function planDaysIn(startIso,endIso,n){var out=[];if(!startIso)return out;var d=new Date(startIso+"T00:00:00"),end=endIso?new Date(endIso+"T00:00:00"):null,lim=(n&&n>0)?n:9999,guard=0;while(out.length<lim&&guard<800){if(end&&d>end)break;if(!isOffDay(d))out.push(isoD(d));d.setDate(d.getDate()+1);guard++;}return out;}
     // vieno PROJEKTO juosta (viena eilutė) — gali turėti kelis to paties darbuotojo terminus (gabalus)
     function projGroupTrack(pr,items){
       var s0=items[0]||{};var dl=pr.deadline||(s0.s&&s0.s.deadline)||s0.end;
@@ -1409,7 +1420,7 @@ function viewSvWork(){
     // dienų/savaičių ašis (mėnesiai + dienos arba savaitės) — laiko pusėje
     var dayCells="";
     if(showDays){
-      for(var di=0;di<span;di++){var dt=new Date(fromDt);dt.setDate(dt.getDate()+di);var wd=dt.getDay(),we=(wd===0||wd===6),td2=(isoD(dt)===isoD(today));dayCells+='<div class="gday'+(we?" we":"")+(td2?" td":"")+'" style="left:'+(di*PXD)+'px;width:'+PXD+'px">'+dt.getDate()+'</div>';}
+      for(var di=0;di<span;di++){var dt=new Date(fromDt);dt.setDate(dt.getDate()+di);var hn=holidayName(isoD(dt)),we=isOffDay(dt),td2=(isoD(dt)===isoD(today));dayCells+='<div class="gday'+(we?" we":"")+(hn?" hol":"")+(td2?" td":"")+'" style="left:'+(di*PXD)+'px;width:'+PXD+'px"'+(hn?' title="'+esc(hn)+'"':'')+'>'+dt.getDate()+'</div>';}
     } else {
       // kompaktiškas mastelis: žymos kas pirmadienį (MM-DD), savaitiniai skirtukai
       for(var di=0;di<span;di++){var dt=new Date(fromDt);dt.setDate(dt.getDate()+di);if(dt.getDay()!==1)continue;var dd=daysBetween(dt,today),isThisWk=(dd>=0&&dd<7);dayCells+='<div class="gweek'+(isThisWk?" td":"")+'" style="left:'+(di*PXD)+'px;width:'+(7*PXD)+'px">'+(String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0"))+'</div>';}
@@ -1916,7 +1927,7 @@ async function saveAssign(){var m=state.modal;var pr=projById(m.pid);if(!pr){sta
   if(!pStart&&!pEnd){alert("Būtina nurodyti termino pradžią arba pabaigą.");return;}
   var pdDays=Math.max(0,Math.round(hours/CAP));
   // nurodžius pradžią, priskirtų darbo dienų skaičius perrašo pabaigos datą (pirmyn nuo pradžios, praleidžiant savaitgalius)
-  if(pStart&&pdDays>0){var _d=new Date(pStart+"T00:00:00"),_c=0,_last=pStart,_g=0;while(_c<pdDays&&_g<800){var _w=_d.getDay();if(_w!==0&&_w!==6){_c++;_last=isoD(_d);}if(_c>=pdDays)break;_d.setDate(_d.getDate()+1);_g++;}pEnd=_last;}
+  if(pStart&&pdDays>0){var _d=new Date(pStart+"T00:00:00"),_c=0,_last=pStart,_g=0;while(_c<pdDays&&_g<800){if(!isOffDay(_d)){_c++;_last=isoD(_d);}if(_c>=pdDays)break;_d.setDate(_d.getDate()+1);_g++;}pEnd=_last;}
   var pStv=pStart?spDate(pStart):null,pEnv=pEnd?spDate(pEnd):null;
   state.modal=null;
   await withSave(async function(){
@@ -2178,8 +2189,8 @@ function assignAutofill(src){
   var iso=function(x){return !!x&&/^\d{4}-\d{2}-\d{2}$/.test(x);};
   var days=dEl?Math.max(1,Math.round(Number(dEl.value)||0)):0;
   if(days<=0)return;
-  function fwd(st,n){var d=new Date(st+"T00:00:00"),c=0,last=st,g=0;while(c<n&&g<800){var w=d.getDay();if(w!==0&&w!==6){c++;last=isoD(d);}if(c>=n)break;d.setDate(d.getDate()+1);g++;}return last;}
-  function bwd(en,n){var d=new Date(en+"T00:00:00"),c=0,last=en,g=0;while(c<n&&g<800){var w=d.getDay();if(w!==0&&w!==6){c++;last=isoD(d);}if(c>=n)break;d.setDate(d.getDate()-1);g++;}return last;}
+  function fwd(st,n){var d=new Date(st+"T00:00:00"),c=0,last=st,g=0;while(c<n&&g<800){if(!isOffDay(d)){c++;last=isoD(d);}if(c>=n)break;d.setDate(d.getDate()+1);g++;}return last;}
+  function bwd(en,n){var d=new Date(en+"T00:00:00"),c=0,last=en,g=0;while(c<n&&g<800){if(!isOffDay(d)){c++;last=isoD(d);}if(c>=n)break;d.setDate(d.getDate()-1);g++;}return last;}
   function setF(el,fid,val){el.value=val;var n=document.querySelector('.dnat[data-for="'+fid+'"]');if(n)n.value=val;}
   if((src==="start"||src==="days")&&iso(sEl.value)){ setF(eEl,"as-end",fwd(sEl.value,days)); }
   else if(src==="end"&&iso(eEl.value)){ setF(sEl,"as-start",bwd(eEl.value,days)); }
