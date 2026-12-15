@@ -672,6 +672,9 @@ function subRowHtml(r){r=r||{};return '<div class="sbrow" data-sp="'+esc(r.sp||"
 function subListHtml(id,show,rows){rows=(rows&&rows.length)?rows:[{}];
   return '<div class="field subcost" id="'+id+'w"'+(show?'':' style="display:none"')+'><div class="sbrow sbhead"><span class="eyebrow">Subrangovas</span><span class="eyebrow">Nupirkta už, €</span><span></span></div><div class="sblist" id="'+id+'" data-del="">'+rows.map(subRowHtml).join("")+'</div>'+
     '<button type="button" class="btn sm sbadd" data-act="subrow-add" data-for="'+id+'">'+IC.plus+' Įvesti papildomą subrangovą</button></div>';}
+/* dalies subrangovai — įvesti „Projektai" skiltyje (išlaidų įrašai) + jau esami terminai */
+function partSubNames(p,code){var o=[];(p.subrangai||[]).forEach(function(r){if(r.title&&r.code===code&&o.indexOf(r.title)<0)o.push(r.title);});
+  var st=(p.stages||[]).find(function(x){return x.code===code;});(st&&st.subTerms||[]).forEach(function(t){if(t.name&&o.indexOf(t.name)<0)o.push(t.name);});return o;}
 function subRowsOf(p,code){return partCosts(p,code).map(function(r){return {sp:r.spId,name:r.title,cost:r.sum};});}
 /* skaito sąrašą; null — jei paslėptas (subrangos nėra) */
 function readSubList(id,raw){var box=document.getElementById(id);if(!box)return null;var w=document.getElementById(id+"w");if(!raw&&w&&w.style.display==="none")return null;
@@ -1226,10 +1229,11 @@ function viewSvWork(){
       var subOnly=s.sub||isSvc(s.code);
       var chips=(s.pris||[]).length?(s.pris.map(function(p){return '<span class="asg" data-act="assign" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'" data-email="'+esc(p.email)+'" data-sp="'+esc(p.spId||"")+'" title="Keisti priskyrimą / terminą">'+avatar(p.name)+'<span>'+esc(p.name)+'</span><b>'+nfD(p.hours)+' d.</b>'+termBubbles(p.start,p.end)+'<span class="asg-x" data-act="unassign" data-sp="'+esc(p.spId||"")+'" title="Pašalinti">×</span></span>';}).join("")):'';
       chips+=subChips(pr,s);
+      if(hasSubWork(s)&&!partSubNames(pr,s.code).length)chips+='<span class="muted" style="font-size:11.5px">subrangovas neįvestas</span>';
       if(isSvc(s.code)&&!s.sub)chips+=curChip(pr,s);
       if(!chips)chips='<span class="muted" style="font-size:12px">dar nepaskirta</span>';
       var curBtn=(isSvc(s.code)&&!s.sub&&!s.curator&&svcSub)?'<button class="btn sm" data-act="curator" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'">'+IC.plus+' PV</button>':'';
-      var asgBtns=curBtn+(subOnly?'':'<button class="btn sm" data-act="assign" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'">'+IC.plus+' Priskirti</button>')+(hasSubWork(s)?'<button class="btn sm" data-act="subterm" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'">'+IC.plus+' Subranga</button>':'');
+      var asgBtns=curBtn+(subOnly?'':'<button class="btn sm" data-act="assign" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'">'+IC.plus+' Priskirti</button>')+((hasSubWork(s)&&partSubNames(pr,s.code).length)?'<button class="btn sm" data-act="subterm" data-pid="'+esc(pr.id)+'" data-code="'+esc(s.code)+'">'+IC.plus+' Subranga</button>':'');
       return '<div class="prow svwrow"><span style="font-weight:600">'+esc(s.name)+subTagHtml(s)+'</span><span>'+dch+'</span>'+(isSvc(s.code)?('<span class="r mono" style="white-space:nowrap">'+(s.soldPrice!=null?eur(s.soldPrice):"—")+'</span><span class="r mono muted">—</span>'):('<span class="r mono">'+nfD(planH)+' d.</span><span class="r mono '+(distH>planH?"neg":"")+'">'+nfD(distH)+' d.</span>'))+'<span class="svw-asg">'+chips+asgBtns+'</span></div>';
     }).join("");
     return hdr+rows;
@@ -1642,9 +1646,9 @@ function viewModal(){
       '<button class="btn primary wide" data-act="cursave">Išsaugoti</button></div>';
   } else if(m.type==="subterm"){
     var tPr=projById(m.pid)||{},tSt=((tPr.stages)||[]).find(function(x){return x.code===m.code;})||{},tEx=m.sp?((tSt.subTerms||[]).find(function(x){return String(x.spId)===String(m.sp);})):null;
-    var tNames={};(tPr.subrangai||[]).forEach(function(r){if(r.title&&(!r.code||r.code===m.code))tNames[r.title]=1;});
+    var tNames=partSubNames(tPr,m.code);if(tEx&&tEx.name&&tNames.indexOf(tEx.name)<0)tNames.unshift(tEx.name);
     inner='<div class="form"><h3>Subrangos terminas</h3><p class="sub">Nr. '+esc(tPr.id||"")+' · '+esc(tSt.name||m.code)+'</p>'+
-      '<label class="field"><span class="eyebrow">Subrangovas</span><input class="inp" id="sbt-name" list="sbt-names" value="'+esc(tEx?tEx.name:"")+'" placeholder="neprivaloma"><datalist id="sbt-names">'+Object.keys(tNames).map(function(n){return '<option value="'+esc(n)+'">';}).join("")+'</datalist></label>'+
+      '<label class="field"><span class="eyebrow">Subrangovas</span><select class="sel" id="sbt-name">'+(tNames.length>1&&!tEx?'<option value="">— pasirink —</option>':'')+tNames.map(function(n){return '<option value="'+esc(n)+'"'+(tEx&&tEx.name===n?" selected":"")+'>'+esc(n)+'</option>';}).join("")+'</select></label>'+
       '<label class="field"><span class="eyebrow">Kuruojantis PV</span><select class="sel" id="sbt-pv"><option value="">— pasirink PV —</option>'+pmOptions(tEx?(tEx.pv||""):(tPr.pm||""))+'</select></label>'+
       '<div class="two"><label class="field"><span class="eyebrow">Termino pradžia</span>'+dField("sbt-start",tEx?tEx.start:"","inp")+'</label><label class="field"><span class="eyebrow">Termino pabaiga</span>'+dField("sbt-end",tEx?tEx.end:"","inp")+'</label></div>'+
       '<button class="btn primary wide" data-act="subtermsave">Išsaugoti</button></div>';
@@ -1805,7 +1809,7 @@ async function setAbsence(date,type){ var dr=regsOnDays(state.meEmail,[date]);if
 }
 /* PV / SV / ADMIN: kolegos nebuvimas (atostogos) laikotarpiui — tik darbo dienos; grafiko planai NEPERSKAIČIUOJAMI */
 async function saveSubTerm(){var m=state.modal||{};var pr=projById(m.pid);if(!pr)return;var st=(pr.stages||[]).find(function(x){return x.code===m.code;});if(!st)return;
-  var nm=(val("sbt-name")||"").trim().replace(/\|/g,"/"),pv=(val("sbt-pv")||"").trim().toLowerCase(),a=val("sbt-start"),b=val("sbt-end"),iso=/^\d{4}-\d{2}-\d{2}$/;
+  var nm=(val("sbt-name")||"").trim().replace(/\|/g,"/");if(!nm){alert("Pasirink subrangovą.");return;}var pv=(val("sbt-pv")||"").trim().toLowerCase(),a=val("sbt-start"),b=val("sbt-end"),iso=/^\d{4}-\d{2}-\d{2}$/;
   if(!pv){alert("Pasirink, kuris projekto vadovas kuruos subrangą.");var pe0=document.getElementById("sbt-pv");if(pe0){pe0.classList.add("inp-err");pe0.focus();}return;}
   var miss=[];if(!iso.test(a))miss.push("pradžią");if(!iso.test(b))miss.push("pabaigą");
   if(miss.length){alert("Nurodyk subrangos termino "+miss.join(" ir ")+".");var fe=document.getElementById(!iso.test(a)?"sbt-start":"sbt-end");if(fe){fe.classList.add("inp-err");fe.focus();}return;}
