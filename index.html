@@ -610,7 +610,7 @@ var TAB_LT={projektai:"Projektai",mine:"Mano projektai",svwork:"Skyriaus darbai"
 var PEOPLE=[], SKYRIAI=[], PROJECTS=[], DELETED_IDS={};
 var state={ phase:"boot", err:null, warn:null, view:"list", tab:"projektai",
             selId:null, pelId:null, me:null, meEmail:null,
-            fFrom:isoD(new Date(today.getFullYear(),today.getMonth(),1)), fTo:isoD(new Date(today.getFullYear(),today.getMonth()+1,0)), fUser:"all", fProj:"all", sortBy:"nr", svSort:"deadline", tsOff:0, statOff:0, collapsed:{}, svOpen:{}, ganttPx:16, statView:"load", showClosed:false, modal:null, draft:null, saving:false, regs:[] };
+            fFrom:isoD(new Date(today.getFullYear(),today.getMonth(),1)), fTo:isoD(new Date(today.getFullYear(),today.getMonth()+1,0)), fUser:"all", fProj:"all", sortBy:"nr", svSort:"nr", tsOff:0, statOff:0, collapsed:{}, svOpen:{}, ganttPx:16, statView:"load", showClosed:false, modal:null, draft:null, saving:false, regs:[] };
 
 function person(n){return PEOPLE.find(function(p){return p.name===n;});}
 function personByEmail(e){e=(e||"").toLowerCase().trim();if(!e)return null;return PEOPLE.find(function(p){return (p.email||"").toLowerCase().trim()===e;});}
@@ -1213,7 +1213,7 @@ function viewSvWork(){
   parts.sort(function(a,b){return new Date((a.s.deadline||a.pr.deadline||"2100"))-new Date((b.s.deadline||b.pr.deadline||"2100"));});
   var byP={},order=[];
   parts.forEach(function(x){if(!byP[x.pr.id]){byP[x.pr.id]=[];order.push(x.pr);}byP[x.pr.id].push(x.s);});
-  var svSort=state.svSort||"deadline";
+  var svSort=state.svSort||"nr";
   order.sort(function(a,b){
     if(svSort==="nr"){var na=parseInt(a.id,10),nb=parseInt(b.id,10);if(!isNaN(na)&&!isNaN(nb)&&na!==nb)return na-nb;return String(a.id).localeCompare(String(b.id));}
     if(svSort==="name"){return String(a.name||"").localeCompare(String(b.name||""),"lt");}
@@ -2146,7 +2146,7 @@ document.addEventListener("click",function(e){
   else if(a==="reopen"){setStatus("active");}
   else if(a==="delproject"){deleteProject();}
   else if(a==="togglesort"){state.sortBy=(state.sortBy==="nr"?"deadline":state.sortBy==="deadline"?"pv":"nr");render();}
-  else if(a==="svsort"){state.svSort=(state.svSort==="deadline"?"nr":state.svSort==="nr"?"name":"deadline");render();}
+  else if(a==="svsort"){state.svSort=(state.svSort==="nr"?"deadline":state.svSort==="deadline"?"name":"nr");render();}
   else if(a==="togglegroup"){var gk=el.getAttribute("data-g");state.collapsed[gk]=!state.collapsed[gk];render();}
   else if(a==="statview"){state.statView=el.getAttribute("data-v");render();}
   else if(a==="svview"){state.svView=el.getAttribute("data-v");if(state.svView==="schedule")state._ganttJump=true;render();}
