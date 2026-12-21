@@ -390,6 +390,8 @@ body{font-family:var(--sans);color:var(--ink);background:var(--paper);-webkit-fo
 .sbrow{display:grid;grid-template-columns:1fr 130px 22px;gap:6px;align-items:center;}
 .sbadd{margin-top:6px;align-self:flex-start;}
 .sbrow.sbhead{margin-bottom:6px;}
+.gplist{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;margin-top:6px;}
+.gplist .chk{font-size:12.5px;}
 .rmextra{margin-left:auto;cursor:pointer;opacity:.55;display:inline-flex;}.rmextra:hover{opacity:1;}
 .subradios{display:flex;flex-direction:column;gap:4px;margin-top:4px;}.subradios .chk{margin:0;}
 .svhead-r .sel.gpsel{width:auto;min-width:150px;max-width:190px;height:34px;padding:4px 28px 4px 10px;font-size:12.5px;font-weight:600;}
@@ -582,7 +584,7 @@ function monthWorkdays(off){off=off||0;var base=new Date(today.getFullYear(),tod
 function monthLabelOf(off){off=off||0;var b=new Date(today.getFullYear(),today.getMonth()+(off||0),1);return b.toLocaleDateString("lt-LT",{year:"numeric",month:"long"});}
 function nfD(h){var d=(h||0)/CAP;var r=Math.round(d*10)/10;return (r%1===0?String(r):r.toFixed(1)).replace(".",",");}
 
-var IC={
+var IC={print:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/></svg>',
  gauge:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 4 10"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
  users:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
  gear:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
@@ -1155,6 +1157,67 @@ function finSections(p){var pr=profit(p);
   var subRows=(p.subrangai||[]).map(function(r){var pc=r.code?'<span class="pill grey" style="margin-left:6px;font-size:10px;padding:2px 8px">'+esc(isSvc(r.code)?r.code:skyriusName(r.code))+'</span>':"";return '<div class="gr row rev"><span>'+esc(r.title)+pc+(r.contract?'<span class="muted" style="margin-left:10px;font-size:12px">Sut. Nr. '+esc(r.contract)+'</span>':'')+'</span><span class="mono muted">'+fmtLT(r.date)+'</span><span class="r mono">'+eur(r.sum)+'</span><span class="r" style="gap:8px"><span class="stg-edit" data-act="editsub" data-sp="'+esc(r.spId||"")+'" title="Redaguoti">'+IC.edit+'</span><span class="tk-del" data-act="delsub" data-sp="'+esc(r.spId||"")+'" title="Šalinti">'+IC.trash+'</span></span></div>';}).join("");
   return     '<div class="section"><div class="sec-bar"><span class="eyebrow">Pajamos — sutartys</span><button class="btn sm" data-act="addrev">'+IC.plus+' Sutartis / papildymas</button></div>'+(pr.fromSold?'':'')+'<div class="gtbl"><div class="gr th rev"><span>Sutartis / užsakovas</span><span>Data</span><span class="r">Suma be PVM</span><span></span></div>'+(revRows||'<div class="empty">Nėra.</div>')+'</div></div>'+
     '<div class="section"><div class="sec-bar"><span class="eyebrow">Išlaidos — subrangai</span><button class="btn sm" data-act="addsub">'+IC.plus+' Subranga</button></div><div class="gtbl"><div class="gr th rev"><span>Subrangovas / sutartis</span><span>Data</span><span class="r">Suma be PVM</span><span></span></div>'+(subRows||'<div class="empty">Nėra.</div>')+'</div></div>';}
+/* ===== Grafiko spausdinimas (A4 gulsčias; PDF per naršyklės spausdinimą) ===== */
+function gpPlanIn(st,en,n){var out=[];if(!st)return out;var d=new Date(st+"T00:00:00"),e=en?new Date(en+"T00:00:00"):null,lim=(n&&n>0)?n:9999,g=0;while(out.length<lim&&g<2000){if(e&&d>e)break;if(!isOffDay(d))out.push(isoD(d));d.setDate(d.getDate()+1);g++;}return out;}
+function gpPlanBack(en,n){var out=[];if(!en||n<=0)return out;var d=new Date(en+"T00:00:00"),g=0;while(out.length<n&&g<2000){if(!isOffDay(d))out.unshift(isoD(d));d.setDate(d.getDate()-1);g++;}return out;}
+function buildGanttPrint(pids,from,to){
+  var codes=myDeptCodes(),svcOk=canSeeSvcSub();
+  var F0=new Date(from+"T00:00:00"),T0=new Date(to+"T00:00:00"),N=Math.round((T0-F0)/86400000)+1;
+  var NAMEW=250,TRW=785,PXD=TRW/N;
+  function x(ds){return (new Date(ds+"T00:00:00")-F0)/86400000*PXD;}
+  function inR(ds){return ds>=from&&ds<=to;}
+  /* fonas: savaitgaliai/šventės, mėnesių ribos */
+  var bg="";for(var i=0;i<N;i++){var dt=new Date(F0.getFullYear(),F0.getMonth(),F0.getDate()+i);var ds=isoD(dt);
+    if(isOffDay(dt)&&PXD>=2.5)bg+='<i class="we" style="left:'+(i*PXD).toFixed(2)+'px;width:'+PXD.toFixed(2)+'px"></i>';
+    if(dt.getDate()===1&&i>0)bg+='<i class="mo" style="left:'+(i*PXD).toFixed(2)+'px"></i>';}
+  var tdX=inR(isoD(today))?'<i class="td" style="left:'+(x(isoD(today))+PXD/2).toFixed(2)+'px"></i>':'';
+  /* antraštė: mėnesiai + dienos / savaitės */
+  var mh="",dh="",MN=["Sausis","Vasaris","Kovas","Balandis","Gegužė","Birželis","Liepa","Rugpjūtis","Rugsėjis","Spalis","Lapkritis","Gruodis"];
+  var cur=new Date(F0);while(cur<=T0){var ms=new Date(cur.getFullYear(),cur.getMonth(),1),me=new Date(cur.getFullYear(),cur.getMonth()+1,0);var a=Math.max(0,x(isoD(cur))),b=Math.min(TRW,x(isoD(me>T0?T0:me))+PXD);
+    mh+='<span class="mh" style="left:'+a.toFixed(2)+'px;width:'+(b-a).toFixed(2)+'px">'+((b-a)>40?MN[cur.getMonth()]+" "+cur.getFullYear():(b-a)>18?pad2(cur.getMonth()+1):"")+'</span>';cur=new Date(me.getFullYear(),me.getMonth()+1,1);}
+  for(var j=0;j<N;j++){var dj=new Date(F0.getFullYear(),F0.getMonth(),F0.getDate()+j);
+    if(PXD>=13)dh+='<span class="dh'+(isOffDay(dj)?" off":"")+'" style="left:'+(j*PXD).toFixed(2)+'px;width:'+PXD.toFixed(2)+'px">'+dj.getDate()+'</span>';
+    else if(dj.getDay()===1&&PXD*7>=24)dh+='<span class="dh wk" style="left:'+(j*PXD).toFixed(2)+'px;width:'+Math.min(7*PXD,TRW-j*PXD).toFixed(2)+'px">'+pad2(dj.getMonth()+1)+"-"+pad2(dj.getDate())+'</span>';}
+  function cells(days,cls,tip){return days.filter(inR).map(function(d){return '<i class="c '+cls+'" style="left:'+x(d).toFixed(2)+'px;width:'+Math.max(PXD-(PXD>=4?1:0),1).toFixed(2)+'px"></i>';}).join("");}
+  function absCells(email){if(!email)return "";return (state.absences||[]).filter(function(a){return a.email===email&&inR(a.date);}).map(function(a){return '<i class="ab ab-'+esc(a.type)+'" style="left:'+x(a.date).toFixed(2)+'px;width:'+PXD.toFixed(2)+'px"></i>';}).join("");}
+  function marks(pr){var h="";if(pr.start&&inR(pr.start))h+='<i class="ps" style="left:'+x(pr.start).toFixed(2)+'px"></i>';if(pr.deadline&&inR(pr.deadline))h+='<i class="pe" style="left:'+(x(pr.deadline)+PXD).toFixed(2)+'px"></i>';return h;}
+  function row(label,sub,inner,pr,cls){return '<tr class="'+(cls||"")+'"><td class="nm"><div class="l1">'+label+'</div>'+(sub?'<div class="l2">'+sub+'</div>':'')+'</td><td class="tr"><div class="trk">'+bg+tdX+marks(pr)+inner+'</div></td></tr>';}
+  var body="";
+  pids.forEach(function(pid){var pr=projById(pid);if(!pr)return;
+    body+='<tr class="pband"><td class="nm" colspan="2"><b>Nr. '+esc(pr.id)+'</b> '+esc(pr.name||"")+'<span class="pmeta">'+(pr.start?'pradžia '+fmtLT(pr.start):'')+(pr.deadline?' · terminas '+fmtLT(pr.deadline):'')+(pr.pm?' · PV '+esc(pvName(pr.pm)):'')+'</span></td></tr>';
+    var st=(pr.stages||[]).filter(function(s){return codes.indexOf(s.code)>=0||(svcOk&&isSvc(s.code));}).sort(function(a,b){var sa=isSvc(a.code)?0:1,sb=isSvc(b.code)?0:1;return sa!==sb?sa-sb:String(a.name).localeCompare(String(b.name),"lt");});
+    var any=false;
+    st.forEach(function(s){var nm=isSvc(s.code)?s.name||s.code:s.name;var dl=s.deadline||pr.deadline||"";
+      (s.pris||[]).forEach(function(p){var pd=p.hours>0?Math.max(1,Math.round(p.hours/CAP)):0;var days=p.start?gpPlanIn(p.start,null,pd):(p.end?gpPlanBack(p.end,pd):(dl?gpPlanBack(dl,pd):[]));
+        if(!days.some(inR))return;any=true;
+        body+=row(esc(nm)+' — '+esc(p.name||nameOf(p.email)),nfD(p.hours)+' d.'+(days.length?' · '+fmtLT(days[0])+' – '+fmtLT(days[days.length-1]):''),absCells(p.email)+cells(days,"emp"),pr);});
+      (s.subTerms||[]).forEach(function(t){if(!t.start&&!t.end)return;var days=gpPlanIn(t.start||t.end,t.end||t.start);if(!days.some(inR))return;any=true;
+        body+=row(esc(nm)+' — Subranga'+(t.name?': '+esc(t.name):''),fmtLT(t.start)+' – '+fmtLT(t.end)+(t.pv?' · kuruoja '+esc(pvName(t.pv)):''),cells(days,"sub"),pr);});
+      if(isSvc(s.code)&&!s.sub&&s.curator&&(s.curator.start||s.curator.end)){var c=s.curator;var days2=gpPlanIn(c.start||c.end,c.end||c.start);if(days2.some(inR)){any=true;
+        body+=row(esc(nm)+' — PV '+esc(pvName(c.email)),fmtLT(c.start)+' – '+fmtLT(c.end),cells(days2,"svc"),pr);}}});
+    if(!any)body+='<tr><td class="nm muted" colspan="2">Šiame laikotarpyje priskyrimų nėra.</td></tr>';});
+  var css='@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+    'body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#1d2a36;margin:0;font-size:10px}h1{font-size:15px;margin:0 0 2px}.meta{font-size:10px;color:#667;margin-bottom:8px}'+
+    'table{border-collapse:collapse;width:'+(NAMEW+TRW)+'px;table-layout:fixed}td{border-bottom:1px solid #e3e8ee;padding:0;vertical-align:middle}'+
+    'td.nm{width:'+NAMEW+'px;padding:4px 8px 4px 4px;border-right:1px solid #cdd6df}.l1{font-weight:600;line-height:1.25;word-wrap:break-word}.l2{color:#667;font-size:9px;margin-top:1px}'+
+    'td.tr{width:'+TRW+'px;position:relative}.trk{position:absolute;inset:0}tr{page-break-inside:avoid;break-inside:avoid}'+
+    'tr.pband td{background:#eef2f6;padding:5px 6px;font-size:11px;border-top:2px solid #b8c4d0}.pmeta{color:#556;font-size:9.5px;margin-left:10px;font-weight:400}'+
+    'thead td{border-bottom:1px solid #9fb0c0}thead .hd{position:relative;height:30px}.mh{position:absolute;top:0;height:15px;line-height:15px;font-weight:700;font-size:9.5px;border-left:1px solid #9fb0c0;padding-left:3px;overflow:hidden;white-space:nowrap}'+
+    '.dh{position:absolute;top:15px;height:15px;line-height:15px;text-align:center;font-size:8.5px;color:#445}.dh.off{color:#a33;background:#eef0f3}.dh.wk{text-align:left;padding-left:2px;border-left:1px solid #ccd;overflow:hidden;white-space:nowrap}'+
+    'i{position:absolute;display:block}.we{top:0;bottom:0;background:#eef0f3}.mo{top:0;bottom:0;width:0;border-left:1px dashed #8a9aab}.td{top:0;bottom:0;width:0;border-left:1.5px solid #2b6cb0}'+
+    '.ps{top:0;bottom:0;width:0;border-left:2px solid #2e9a5a}.pe{top:0;bottom:0;width:0;border-left:2px solid #1d2a36}'+
+    '.c{top:25%;bottom:25%;border-radius:1px}.c.emp{background:#2f8a4e}.c.sub{background:#8B6FC2}.c.svc{background:#3E8E9E}'+
+    '.ab{top:0;bottom:0}.ab-A{background:rgba(110,175,235,.45)}.ab-L{background:rgba(220,110,95,.35)}.ab-K{background:rgba(150,115,205,.35)}'+
+    '.lg{display:flex;gap:14px;font-size:9px;color:#445;margin-top:8px;flex-wrap:wrap}.lg span{display:inline-flex;align-items:center;gap:4px}.lg b{display:inline-block;width:12px;height:8px;border-radius:1px}.muted{color:#889}';
+  var lg='<div class="lg"><span><b style="background:#2f8a4e"></b>darbuotojo darbo dienos</span><span><b style="background:#8B6FC2"></b>subranga</span><span><b style="background:#3E8E9E"></b>paslaugos</span><span><b style="background:rgba(110,175,235,.45)"></b>atostogos</span><span><b style="background:rgba(220,110,95,.35)"></b>nedarbingumas</span><span><b style="background:rgba(150,115,205,.35)"></b>komandiruotė</span><span><b style="background:#eef0f3"></b>savaitgaliai / šventės</span><span><b style="width:2px;background:#2e9a5a"></b>projekto pradžia</span><span><b style="width:2px;background:#1d2a36"></b>projekto terminas</span><span><b style="width:2px;background:#2b6cb0"></b>šiandien</span></div>';
+  return '<!DOCTYPE html><html lang="lt"><head><meta charset="utf-8"><title>Projektų grafikas '+from+' – '+to+'</title><style>'+css+'</style></head><body>'+
+    '<h1>Projektų grafikas</h1><div class="meta">Laikotarpis '+fmtLT(from)+' – '+fmtLT(to)+' · projektai: '+pids.map(function(id){return "Nr. "+esc(id);}).join(", ")+' · sugeneruota '+fmtLT(isoD(today))+(state.me?' · '+esc(state.me):'')+'</div>'+
+    '<table><thead><tr><td class="nm" style="font-weight:700">Projektas / dalis / vykdytojas</td><td class="tr"><div class="hd">'+mh+dh+'</div></td></tr></thead><tbody>'+body+'</tbody></table>'+lg+'</body></html>';}
+function printGantt(pids,from,to){var html=buildGanttPrint(pids,from,to);
+  var old=document.getElementById("gprint-frame");if(old)old.remove();
+  var f=document.createElement("iframe");f.id="gprint-frame";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";document.body.appendChild(f);
+  var d=f.contentWindow.document;d.open();d.write(html);d.close();
+  setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print();}catch(e){var w=window.open("","_blank");if(w){w.document.write(html);w.document.close();w.focus();w.print();}}},350);}
 function viewPelningumas(){
   if(!PROJECTS.length)return '<div class="pane"><h1>Pelningumas</h1><div class="empty">Projektų nėra.</div></div>';
   if(!state.pelId||!projById(state.pelId))state.pelId=PROJECTS[0].id;
@@ -1484,7 +1547,8 @@ function viewSvWork(){
   var gPersonSel=state.ganttByPerson?('<select class="sel gpsel" id="g-person" title="Rodyti tik vieną darbuotoją"><option value="">Visi darbuotojai</option>'+subs.slice().sort(function(a,b){return (a.name||"").localeCompare(b.name||"","lt",{sensitivity:"base"});}).map(function(p){return '<option value="'+esc(p.email)+'"'+(p.email===gSel?" selected":"")+'>'+esc(p.name)+'</option>';}).join("")+((typeof subItems!=="undefined"&&subItems.length)?'<option value="subranga"'+(gSel==="subranga"?" selected":"")+'>Subranga</option>':'')+'</select>'):"";
   var gpIds=Object.keys(gProjC).sort(function(a,b){return a.localeCompare(b,"lt",{numeric:true});});
   var gProjSel='<select class="sel gpsel" id="g-proj" title="Rodyti tik vieną projektą"><option value="">Visi projektai</option>'+gpIds.map(function(id){var pr=gProjC[id];var lb="Nr. "+id+" "+(pr.name||"");if(lb.length>42)lb=lb.slice(0,40)+"…";return '<option value="'+esc(id)+'"'+(id===gProj?" selected":"")+'>'+esc(lb)+'</option>';}).join("")+'</select>';
-  var headExtra=(svv==="schedule")?(vacHead+gModeSeg+gProjSel+gPersonSel+zoomCtl):"";
+  var prnBtn='<button class="btn sm" data-act="gprint" title="Spausdinti / išsaugoti PDF">'+IC.print+' Spausdinti</button>';
+  var headExtra=(svv==="schedule")?(prnBtn+vacHead+gModeSeg+gProjSel+gPersonSel+zoomCtl):"";
   return '<div class="pane"><div class="pane-head svhead"><div><span class="eyebrow">'+esc(ROLE_LT[myRole()]||"Skyriaus viršininkas")+'</span><h1>Skyriaus darbai</h1></div><div class="svhead-r">'+seg+headExtra+'</div></div>'+svBody+'</div>';
 }
 function viewStats(){
@@ -1637,6 +1701,15 @@ function viewModal(){
      (m.svc?'<label class="chk" style="margin:-2px 0 12px"><input type="checkbox" id="sa-sub"'+(m.sub?" checked":"")+'> Subranga — darbus atliks subrangovas</label>':subModeHtml("sa-subm",m.subm||"none",m.subPrice))+
      subListHtml("sa-cost",m.svc?!!m.sub:((m.subm||"none")!=="none"),m.subs)+
      '<button class="btn primary wide" data-act="savestageadd">Išsaugoti</button></div>';
+  } else if(m.type==="gprint"){
+    var gpCodes=myDeptCodes(),gpSvc=canSeeSvcSub();
+    var gpList=PROJECTS.filter(function(p){return p.status!=="closed"&&(p.stages||[]).some(function(s){return gpCodes.indexOf(s.code)>=0||(gpSvc&&isSvc(s.code));});}).sort(function(a,b){return String(a.id).localeCompare(String(b.id),undefined,{numeric:true});});
+    var gpSel=m.sel||{};
+    inner='<div class="form"><h3>Spausdinti grafiką</h3>'+
+      '<div class="two"><label class="field"><span class="eyebrow">Nuo</span>'+dField("gp-from",m.from||"","inp")+'</label><label class="field"><span class="eyebrow">Iki</span>'+dField("gp-to",m.to||"","inp")+'</label></div>'+
+      '<div class="field"><div style="display:flex;align-items:center;justify-content:space-between"><span class="eyebrow">Projektai</span><span style="display:flex;gap:6px"><button type="button" class="btn sm" data-act="gpall">Visi</button><button type="button" class="btn sm" data-act="gpnone">Nė vieno</button></span></div>'+
+      '<div class="gplist">'+gpList.map(function(p){return '<label class="chk"><input type="checkbox" class="gpchk" value="'+esc(p.id)+'"'+(gpSel[p.id]?" checked":"")+'> <b>Nr. '+esc(p.id)+'</b> '+esc(p.name||"")+'</label>';}).join("")+'</div></div>'+
+      '<button class="btn primary wide" data-act="gpgo">'+IC.print+' Spausdinti</button></div>';
   } else if(m.type==="curator"){
     var cPr=projById(m.pid)||{},cSt=((cPr.stages)||[]).find(function(x){return x.code===m.code;})||{};
     inner='<div class="form"><h3>Kuruojantis PV</h3><p class="sub">Nr. '+esc(cPr.id||"")+' · '+esc(cSt.name||m.code)+'</p>'+
@@ -2188,6 +2261,13 @@ document.addEventListener("click",function(e){
   else if(a==="stageadd"){var ac=el.getAttribute("data-code");var ast=(selProject().stages||[]).find(function(s){return s.code===ac;})||{};var ar=ast.rate?(Math.round(ast.rate*100)/100):"";
     state.modal={type:"stageadd",code:ac,svc:isSvc(ac),sub:!!ast.sub,subm:subModeOf(ast),priceMode:(ast.soldDays>0||!isSvc(ac))?"days":"sum",days:"",due:"",price:"",rate:ar};render();}
   else if(a==="savestageadd"){saveStageAdd();}
+  else if(a==="gprint"){var gsel={};if(state.ganttProj)gsel[state.ganttProj]=1;var f0=new Date(today.getFullYear(),today.getMonth(),1),t0=new Date(today.getFullYear(),today.getMonth()+4,0);
+    if(state.ganttProj){var gp0=projById(state.ganttProj);if(gp0&&gp0.start)f0=new Date(gp0.start+"T00:00:00");if(gp0&&gp0.deadline)t0=new Date(gp0.deadline+"T00:00:00");}
+    state.modal={type:"gprint",sel:gsel,from:isoD(f0),to:isoD(t0)};render();}
+  else if(a==="gpall"||a==="gpnone"){[].forEach.call(document.querySelectorAll(".gpchk"),function(c){c.checked=(a==="gpall");});}
+  else if(a==="gpgo"){var pids=[].filter.call(document.querySelectorAll(".gpchk"),function(c){return c.checked;}).map(function(c){return c.value;});var gf=val("gp-from"),gt=val("gp-to");
+    if(!pids.length){alert("Pasirink bent vieną projektą.");return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(gf)||!/^\d{4}-\d{2}-\d{2}$/.test(gt)){alert("Nurodyk laikotarpį.");return;}if(gt<gf){alert("Pabaiga negali būti ankstesnė už pradžią.");return;}
+    printGantt(pids,gf,gt);}
   else if(a==="subrow-add"){var lb=document.getElementById(el.getAttribute("data-for"));if(lb){lb.insertAdjacentHTML("beforeend",subRowHtml({}));var ins=lb.querySelectorAll(".sbn");if(ins.length)ins[ins.length-1].focus();}}
   else if(a==="subrow-del"){var rw=el.closest(".sbrow"),bx=rw&&rw.closest(".sblist");if(rw&&bx){var sp0=rw.getAttribute("data-sp");if(sp0){var dl=bx.getAttribute("data-del");bx.setAttribute("data-del",(dl?dl+",":"")+sp0);}rw.remove();if(!bx.querySelector(".sbrow"))bx.insertAdjacentHTML("beforeend",subRowHtml({}));}}
   else if(a==="deladd"){delStageAdd(el.getAttribute("data-sp"));}
