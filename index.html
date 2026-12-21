@@ -1145,7 +1145,7 @@ function viewMine(){
   return '<div class="pane"><div class="pane-head"><div><span class="eyebrow">'+esc(ROLE_LT[myRole()])+'</span><h1>Mano projektai</h1></div></div>'+
     sumTable+
     '<div class="sec-bar" style="margin-top:20px"><span class="eyebrow">Mano valandos</span><span style="display:flex;gap:8px;align-items:center;margin-left:auto">'+monthNav+'</span></div>'+grid+
-    '<div class="legend"><span><i style="background:rgba(192,58,43,.22)"></i>&gt;'+CAP+' val./d.</span><span><i style="background:rgba(198,93,33,.45)"></i>viršvalandžiai</span><span><b class="abs-chip abs-A">A</b> atostogos</span><span><b class="abs-chip abs-L">L</b> nedarbingumas</span><span><b class="abs-chip abs-K">K</b> komandiruotė</span></div>'+myTasksSection+'</div>';
+    '<div class="legend"><span><i style="background:#F7D99A"></i>iki termino 1–3 d.</span><span><i style="background:#E7897B"></i>termino diena</span><span><i style="background:rgba(192,58,43,.22)"></i>&gt;'+CAP+' val./d.</span><span><i style="background:rgba(198,93,33,.45)"></i>viršvalandžiai</span><span><b class="abs-chip abs-A">A</b> atostogos</span><span><b class="abs-chip abs-L">L</b> nedarbingumas</span><span><b class="abs-chip abs-K">K</b> komandiruotė</span></div>'+myTasksSection+'</div>';
 }
 /* projekto finansai (PV / ADMIN): sutartys (pajamos) ir subrangų išlaidos — redaguojama „Projektai" skiltyje */
 function canFinance(){var r=myRole();return r==="PV"||r==="ADMIN";}
