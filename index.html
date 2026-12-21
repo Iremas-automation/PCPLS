@@ -584,7 +584,7 @@ function monthWorkdays(off){off=off||0;var base=new Date(today.getFullYear(),tod
 function monthLabelOf(off){off=off||0;var b=new Date(today.getFullYear(),today.getMonth()+(off||0),1);return b.toLocaleDateString("lt-LT",{year:"numeric",month:"long"});}
 function nfD(h){var d=(h||0)/CAP;var r=Math.round(d*10)/10;return (r%1===0?String(r):r.toFixed(1)).replace(".",",");}
 
-var IC={print:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/></svg>',
+var IC={xls:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>',print:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/></svg>',
  gauge:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 4 10"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
  users:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
  gear:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
@@ -1213,6 +1213,87 @@ function buildGanttPrint(pids,from,to){
   return '<!DOCTYPE html><html lang="lt"><head><meta charset="utf-8"><title>Projektų grafikas '+from+' – '+to+'</title><style>'+css+'</style></head><body>'+
     '<h1>Projektų grafikas</h1><div class="meta">Laikotarpis '+fmtLT(from)+' – '+fmtLT(to)+' · projektai: '+pids.map(function(id){return "Nr. "+esc(id);}).join(", ")+' · sugeneruota '+fmtLT(isoD(today))+(state.me?' · '+esc(state.me):'')+'</div>'+
     '<table><thead><tr><td class="nm" style="font-weight:700">Projektas / dalis / vykdytojas</td><td class="tr"><div class="hd">'+mh+dh+'</div></td></tr></thead><tbody>'+body+'</tbody></table>'+lg+'</body></html>';}
+/* ===== Grafikas į Excel (.xlsx be išorinių bibliotekų) ===== */
+function ganttRows(pids,from,to){var codes=myDeptCodes(),svcOk=canSeeSvcSub(),out=[];
+  function inR(ds){return ds>=from&&ds<=to;}
+  pids.forEach(function(pid){var pr=projById(pid);if(!pr)return;
+    out.push({band:true,label:"Nr. "+pr.id+" "+(pr.name||""),meta:(pr.start?"pradžia "+fmtLT(pr.start):"")+(pr.deadline?" · terminas "+fmtLT(pr.deadline):"")+(pr.pm?" · PV "+pvName(pr.pm):""),pr:pr});
+    var st=(pr.stages||[]).filter(function(s){return codes.indexOf(s.code)>=0||(svcOk&&isSvc(s.code));}).sort(function(a,b){var sa=isSvc(a.code)?0:1,sb=isSvc(b.code)?0:1;return sa!==sb?sa-sb:String(a.name).localeCompare(String(b.name),"lt");});
+    var n0=out.length;
+    st.forEach(function(s){var nm=isSvc(s.code)?(s.name||s.code):s.name;var dl=s.deadline||pr.deadline||"";
+      (s.pris||[]).forEach(function(p){var pd=p.hours>0?Math.max(1,Math.round(p.hours/CAP)):0;var days=p.start?gpPlanIn(p.start,null,pd):(p.end?gpPlanBack(p.end,pd):(dl?gpPlanBack(dl,pd):[]));if(!days.some(inR))return;
+        out.push({label:nm+" — "+(p.name||nameOf(p.email)),days:days,kind:"emp",email:p.email,dn:nfD(p.hours)+" d.",from:days[0],to:days[days.length-1],pr:pr});});
+      (s.subTerms||[]).forEach(function(t){if(!t.start&&!t.end)return;var days=gpPlanIn(t.start||t.end,t.end||t.start);if(!days.some(inR))return;
+        out.push({label:nm+" — Subranga"+(t.name?": "+t.name:"")+(t.pv?" (kuruoja "+pvName(t.pv)+")":""),days:days,kind:"sub",from:t.start,to:t.end,pr:pr});});
+      if(isSvc(s.code)&&!s.sub&&s.curator&&(s.curator.start||s.curator.end)){var c=s.curator;var d2=gpPlanIn(c.start||c.end,c.end||c.start);if(d2.some(inR))out.push({label:nm+" — PV "+pvName(c.email),days:d2,kind:"svc",from:c.start,to:c.end,pr:pr});}});
+    if(out.length===n0)out.push({empty:true,label:"Šiame laikotarpyje priskyrimų nėra.",pr:pr});});
+  return out;}
+function xmlEsc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");}
+function colName(n){var s="";n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+/* minimalus ZIP (STORE) + CRC32 */
+var _crcT=null;function crc32(b){if(!_crcT){_crcT=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);_crcT[n]=c>>>0;}}var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=_crcT[(c^b[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){var enc=new TextEncoder(),parts=[],cen=[],off=0;
+  function u16(v){return [v&255,(v>>>8)&255];}function u32(v){return [v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];}
+  files.forEach(function(f){var nm=enc.encode(f.name),dt=enc.encode(f.data),cr=crc32(dt);
+    var lh=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(cr),u32(dt.length),u32(dt.length),u16(nm.length),u16(0));
+    parts.push(new Uint8Array(lh),nm,dt);
+    cen.push({h:[].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(cr),u32(dt.length),u32(dt.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off)),nm:nm});
+    off+=lh.length+nm.length+dt.length;});
+  var cs=0;cen.forEach(function(c){parts.push(new Uint8Array(c.h),c.nm);cs+=c.h.length+c.nm.length;});
+  parts.push(new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cs),u32(off),u16(0))));
+  return new Blob(parts,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+function buildGanttXlsx(pids,from,to){
+  var F0=new Date(from+"T00:00:00"),T0=new Date(to+"T00:00:00"),N=Math.round((T0-F0)/86400000)+1,C0=4; /* A pavadinimas, B dienos, C nuo, D iki, E… dienos */
+  var dates=[];for(var i=0;i<N;i++)dates.push(isoD(new Date(F0.getFullYear(),F0.getMonth(),F0.getDate()+i)));
+  var off=dates.map(function(d){return isOffDay(d);}),idx={};dates.forEach(function(d,i){idx[d]=i;});
+  var MN=["Sausis","Vasaris","Kovas","Balandis","Gegužė","Birželis","Liepa","Rugpjūtis","Rugsėjis","Spalis","Lapkritis","Gruodis"],WD=["S","P","A","T","K","Pn","Š"];
+  /* stiliai: 0 įprastas,1 antraštė,2 pavadinimas (wrap),3 projekto juosta,4 emp,5 sub,6 svc,7 savaitgalis,8 A,9 L,10 K,11 dienos antr.,12 dienos antr. nedarbo,13 mėnuo,14 smulkus,15 projekto juostos tuščia,16 tuščias darbo d. langelis */
+  var fills=["none","gray125","FFEEF2F6","FF2F8A4E","FF8B6FC2","FF3E8E9E","FFE6E9EE","FFB7D7F5","FFF2C4BD","FFDCCFF0","FFDDE5EE"];
+  var fillXml=fills.map(function(f,i){return i<2?'<fill><patternFill patternType="'+f+'"/></fill>':'<fill><patternFill patternType="solid"><fgColor rgb="'+f+'"/><bgColor indexed="64"/></patternFill></fill>';}).join("");
+  var bd='<border><left style="thin"><color rgb="FFD5DCE4"/></left><right style="thin"><color rgb="FFD5DCE4"/></right><top style="thin"><color rgb="FFD5DCE4"/></top><bottom style="thin"><color rgb="FFD5DCE4"/></bottom><diagonal/></border>';
+  function xf(font,fill,border,al){return '<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment '+al+'/></xf>';}
+  var xfs=[xf(0,0,0,'vertical="center"'),xf(1,0,1,'vertical="center"'),xf(0,0,1,'wrapText="1" vertical="center"'),xf(1,2,1,'vertical="center"'),xf(0,3,1,''),xf(0,4,1,''),xf(0,5,1,''),xf(0,6,1,''),xf(0,7,1,''),xf(0,8,1,''),xf(0,9,1,''),
+    xf(2,0,1,'horizontal="center" vertical="center"'),xf(2,6,1,'horizontal="center" vertical="center"'),xf(1,10,1,'horizontal="left" vertical="center"'),xf(2,0,1,'vertical="center"'),xf(0,2,1,''),xf(0,0,1,'')];
+  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<fonts count="3"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><sz val="8"/><color rgb="FF445566"/><name val="Calibri"/></font></fonts>'+
+    '<fills count="'+fills.length+'">'+fillXml+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+bd+'</borders>'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  function c(r,col,v,st){return '<c r="'+colName(col)+r+'" s="'+st+'"'+(v===""||v==null?'/>':' t="inlineStr"><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>');}
+  var rows=[],merges=[],r=1;
+  rows.push('<row r="1" ht="20" customHeight="1">'+c(1,0,"Projektų grafikas "+fmtLT(from)+" – "+fmtLT(to),1)+'</row>');
+  r=3;
+  /* mėnesių eilutė */
+  var mr='<row r="'+r+'" ht="16" customHeight="1">'+c(r,0,"Projektas / dalis / vykdytojas",1)+c(r,1,"Dienos",1)+c(r,2,"Nuo",1)+c(r,3,"Iki",1);var ms=0;
+  for(var j=0;j<=N;j++){if(j===N||(j>0&&dates[j].slice(8)==="01")){var d0=new Date(dates[ms]+"T00:00:00");mr+=c(r,C0+ms,MN[d0.getMonth()]+" "+d0.getFullYear(),13);for(var q=ms+1;q<j;q++)mr+=c(r,C0+q,"",13);if(j-1>ms)merges.push(colName(C0+ms)+r+":"+colName(C0+j-1)+r);ms=j;}}
+  rows.push(mr+'</row>');r++;
+  var dr='<row r="'+r+'" ht="14" customHeight="1">'+c(r,0,"",1)+c(r,1,"",1)+c(r,2,"",1)+c(r,3,"",1);dates.forEach(function(d,i){dr+=c(r,C0+i,String(Number(d.slice(8))),off[i]?12:11);});rows.push(dr+'</row>');r++;
+  var wr='<row r="'+r+'" ht="13" customHeight="1">'+c(r,0,"",1)+c(r,1,"",1)+c(r,2,"",1)+c(r,3,"",1);dates.forEach(function(d,i){wr+=c(r,C0+i,WD[new Date(d+"T00:00:00").getDay()],off[i]?12:11);});rows.push(wr+'</row>');r++;
+  var hdrRows=r-1;
+  var absBy={};(state.absences||[]).forEach(function(a){absBy[a.email+"|"+a.date]=a.type;});
+  ganttRows(pids,from,to).forEach(function(it){
+    if(it.band){var br='<row r="'+r+'" ht="18" customHeight="1">'+c(r,0,it.label+(it.meta?"   ("+it.meta+")":""),3);for(var b=1;b<C0+N;b++)br+=c(r,b,"",15);rows.push(br+'</row>');r++;return;}
+    if(it.empty){rows.push('<row r="'+r+'">'+c(r,0,it.label,14)+'</row>');r++;return;}
+    var lines=Math.max(1,Math.ceil(it.label.length/38));var rr='<row r="'+r+'" ht="'+Math.max(15,lines*13+2)+'" customHeight="1">'+c(r,0,it.label,2)+c(r,1,it.dn||"",14)+c(r,2,it.from?fmtLT(it.from):"",14)+c(r,3,it.to?fmtLT(it.to):"",14);
+    var set={};it.days.forEach(function(d){set[d]=1;});var stK=it.kind==="sub"?5:it.kind==="svc"?6:4;
+    dates.forEach(function(d,i){var st=16;var ab=it.email?absBy[it.email+"|"+d]:null;if(set[d])st=stK;else if(ab)st=ab==="A"?8:ab==="L"?9:10;else if(off[i])st=7;rr+=c(r,C0+i,"",st);});
+    rows.push(rr+'</row>');r++;});
+  r++;rows.push('<row r="'+r+'">'+c(r,0,"Spalvos:",1)+'</row>');r++;
+  [["darbuotojo darbo dienos",4],["subranga",5],["paslaugos",6],["atostogos",8],["nedarbingumas",9],["komandiruotė",10],["savaitgaliai / šventės",7]].forEach(function(l){rows.push('<row r="'+r+'">'+c(r,0,l[0],0)+c(r,1,"",l[1])+'</row>');r++;});
+  var cols='<cols><col min="1" max="1" width="48" customWidth="1"/><col min="2" max="2" width="7" customWidth="1"/><col min="3" max="4" width="10.5" customWidth="1"/><col min="'+(C0+1)+'" max="'+(C0+N)+'" width="'+(N>120?2.3:3)+'" customWidth="1"/></cols>';
+  var sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="'+C0+'" ySplit="'+hdrRows+'" topLeftCell="'+colName(C0)+(hdrRows+1)+'" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'+
+    cols+'<sheetData>'+rows.join("")+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(function(m){return '<mergeCell ref="'+m+'"/>';}).join("")+'</mergeCells>':'')+
+    '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  var files=[
+    {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:"_rels/.rels",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:"xl/workbook.xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Grafikas" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Grafikas!$3:$'+hdrRows+'</definedName></definedNames></workbook>'},
+    {name:"xl/_rels/workbook.xml.rels",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:"xl/styles.xml",data:styles},
+    {name:"xl/worksheets/sheet1.xml",data:sheet}];
+  return files;}
+function xlsGantt(pids,from,to){var blob=zipStore(buildGanttXlsx(pids,from,to));var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="Projektu_grafikas_"+from+"_"+to+(pids.length===1?"_"+pids[0]:"")+".xlsx";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
 function printGantt(pids,from,to){var html=buildGanttPrint(pids,from,to);
   var old=document.getElementById("gprint-frame");if(old)old.remove();
   var f=document.createElement("iframe");f.id="gprint-frame";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";document.body.appendChild(f);
@@ -1709,7 +1790,7 @@ function viewModal(){
       '<div class="two"><label class="field"><span class="eyebrow">Nuo</span>'+dField("gp-from",m.from||"","inp")+'</label><label class="field"><span class="eyebrow">Iki</span>'+dField("gp-to",m.to||"","inp")+'</label></div>'+
       '<div class="field"><div style="display:flex;align-items:center;justify-content:space-between"><span class="eyebrow">Projektai</span><span style="display:flex;gap:6px"><button type="button" class="btn sm" data-act="gpall">Visi</button><button type="button" class="btn sm" data-act="gpnone">Nė vieno</button></span></div>'+
       '<div class="gplist">'+gpList.map(function(p){return '<label class="chk"><input type="checkbox" class="gpchk" value="'+esc(p.id)+'"'+(gpSel[p.id]?" checked":"")+'> <b>Nr. '+esc(p.id)+'</b> '+esc(p.name||"")+'</label>';}).join("")+'</div></div>'+
-      '<button class="btn primary wide" data-act="gpgo">'+IC.print+' Spausdinti</button></div>';
+      '<div class="two" style="margin-top:4px"><button class="btn primary wide" data-act="gpxls">'+IC.xls+' Excel</button><button class="btn wide" data-act="gpgo">'+IC.print+' Spausdinti / PDF</button></div></div>';
   } else if(m.type==="curator"){
     var cPr=projById(m.pid)||{},cSt=((cPr.stages)||[]).find(function(x){return x.code===m.code;})||{};
     inner='<div class="form"><h3>Kuruojantis PV</h3><p class="sub">Nr. '+esc(cPr.id||"")+' · '+esc(cSt.name||m.code)+'</p>'+
@@ -2265,9 +2346,9 @@ document.addEventListener("click",function(e){
     if(state.ganttProj){var gp0=projById(state.ganttProj);if(gp0&&gp0.start)f0=new Date(gp0.start+"T00:00:00");if(gp0&&gp0.deadline)t0=new Date(gp0.deadline+"T00:00:00");}
     state.modal={type:"gprint",sel:gsel,from:isoD(f0),to:isoD(t0)};render();}
   else if(a==="gpall"||a==="gpnone"){[].forEach.call(document.querySelectorAll(".gpchk"),function(c){c.checked=(a==="gpall");});}
-  else if(a==="gpgo"){var pids=[].filter.call(document.querySelectorAll(".gpchk"),function(c){return c.checked;}).map(function(c){return c.value;});var gf=val("gp-from"),gt=val("gp-to");
+  else if(a==="gpgo"||a==="gpxls"){var pids=[].filter.call(document.querySelectorAll(".gpchk"),function(c){return c.checked;}).map(function(c){return c.value;});var gf=val("gp-from"),gt=val("gp-to");
     if(!pids.length){alert("Pasirink bent vieną projektą.");return;}if(!/^\d{4}-\d{2}-\d{2}$/.test(gf)||!/^\d{4}-\d{2}-\d{2}$/.test(gt)){alert("Nurodyk laikotarpį.");return;}if(gt<gf){alert("Pabaiga negali būti ankstesnė už pradžią.");return;}
-    printGantt(pids,gf,gt);}
+    if(a==="gpxls")xlsGantt(pids,gf,gt);else printGantt(pids,gf,gt);}
   else if(a==="subrow-add"){var lb=document.getElementById(el.getAttribute("data-for"));if(lb){lb.insertAdjacentHTML("beforeend",subRowHtml({}));var ins=lb.querySelectorAll(".sbn");if(ins.length)ins[ins.length-1].focus();}}
   else if(a==="subrow-del"){var rw=el.closest(".sbrow"),bx=rw&&rw.closest(".sblist");if(rw&&bx){var sp0=rw.getAttribute("data-sp");if(sp0){var dl=bx.getAttribute("data-del");bx.setAttribute("data-del",(dl?dl+",":"")+sp0);}rw.remove();if(!bx.querySelector(".sbrow"))bx.insertAdjacentHTML("beforeend",subRowHtml({}));}}
   else if(a==="deladd"){delStageAdd(el.getAttribute("data-sp"));}
