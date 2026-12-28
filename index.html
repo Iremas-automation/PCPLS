@@ -1094,6 +1094,8 @@ function viewMine(){
   var covered={};tsReal.forEach(function(it){covered[it.p.id+"||"+it.s.code]=1;});
   var tsItems=tsReal.concat(extraItems(covered));
   var byProj={},order=[];tsItems.forEach(function(it){if(!byProj[it.p.id]){byProj[it.p.id]=[];order.push(it.p);}byProj[it.p.id].push(it);});
+  /* projektai — pagal Nr. didėjimo tvarka; bendros eilutės (BENDRA) — po projektų */
+  order=order.filter(function(p){return !p.standing;}).sort(function(a,b){return String(a.id).localeCompare(String(b.id),undefined,{numeric:true});}).concat(order.filter(function(p){return p.standing;}));
   var rows=order.map(function(p){
     var dch=(!p.standing&&!p.extra&&p.deadline)?'<span class="dl dl-'+(daysBetween(today,p.deadline)<0?"red":daysBetween(today,p.deadline)<=7?"amber":"green")+'" style="margin-left:8px">iki '+fmtLT(p.deadline)+'</span>':'';
     var hdr=p.standing
@@ -1135,7 +1137,7 @@ function viewMine(){
     var myPr=(it.s.pris||[]).find(function(pr){return (pr.email||"").trim().toLowerCase()===meLc0||pr.name===state.me;});
     var dl=(myPr&&myPr.end)||it.s.deadline||it.p.deadline;var d=dl?daysBetween(today,dl):null;var tone=d===null?"grey":d<0?"red":d<=7?"amber":"green";
     return {it:it,pl:pl,sp:sp,lk:lk,dl:dl,tone:tone};});
-  cols.sort(function(a,b){return new Date(a.dl||"2100-01-01")-new Date(b.dl||"2100-01-01");});
+  cols.sort(function(a,b){return String(a.it.p.id).localeCompare(String(b.it.p.id),undefined,{numeric:true})||String(a.it.s.name||"").localeCompare(String(b.it.s.name||""),"lt");});
   var r1='<tr><td class="rlabel">Projektas</td>'+cols.map(function(c){var sub=(multiPart[c.it.p.id]>1)?'<div class="psub">'+esc(c.it.s.name)+'</div>':'';return '<td class="phead">'+esc(c.it.p.id)+sub+'</td>';}).join('')+'</tr>';
   var r2='<tr><td class="rlabel">Terminas</td>'+cols.map(function(c){return '<td class="tm-'+c.tone+'">'+(c.dl?fmtLT(c.dl):"—")+'</td>';}).join('')+'</tr>';
   var r3='<tr><td class="rlabel">Suplanuotos d.</td>'+cols.map(function(c){return '<td>'+nfD(c.pl)+'</td>';}).join('')+'</tr>';
